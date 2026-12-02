@@ -4,7 +4,7 @@ import type { FrontendProps } from "../../../lib/frontend";
 import { pageCoverage } from "../../../lib/export/package-data";
 import { Icon, Spinner } from "../shared/UI";
 
-export function CreateWorkspace({ view, actions }: FrontendProps) {
+export function CreateWorkspace({ view, actions, onReview }: FrontendProps & { onReview(): void }) {
   const input = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLTextAreaElement>(null);
   const [drag, setDrag] = useState(false);
@@ -15,6 +15,7 @@ export function CreateWorkspace({ view, actions }: FrontendProps) {
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
   const artwork = view.artwork;
   const coverage = artwork ? pageCoverage(artwork) : null;
+  const pagesChanged = artwork && [...artwork.pages.map((p) => p.pageNumber)].sort((a, b) => a - b).join(",") !== pages;
   async function upload(file?: File) {
     if (!file || busy) return;
     setLocalError("");
@@ -189,6 +190,7 @@ export function CreateWorkspace({ view, actions }: FrontendProps) {
               Include all requested changes, notes and dependencies.
             </span>
             <textarea
+              aria-label="Change-request email"
               ref={emailInput}
               rows={11}
               maxLength={12000}
@@ -230,17 +232,24 @@ export function CreateWorkspace({ view, actions }: FrontendProps) {
             "Upload artwork to continue."
           ) : !view.email.trim() ? (
             "Add the change-request email to continue."
+          ) : pagesChanged ? (
+            "Load your selected pages before analyzing."
           ) : (
             "Artwork and email will be analyzed with Gemini."
           )}
         </p>
-        <button
+        <div className="row">
+          {view.analysis && (
+            <button disabled={busy} onClick={onReview}>Return to review</button>
+          )}
+          <button
           className="primary"
-          disabled={busy || !artwork || !view.email.trim()}
+          disabled={busy || !artwork || !view.email.trim() || !!pagesChanged}
           onClick={() => void actions.analyze()}
         >
           Analyze artwork
-        </button>
+          </button>
+        </div>
       </div>
     </div>
   );

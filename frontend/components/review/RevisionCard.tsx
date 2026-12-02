@@ -251,6 +251,7 @@ function RevisionDialog({
             <label className="stack">
               Proposed value
               <textarea
+                aria-label="Proposed value"
                 value={value}
                 rows={2}
                 disabled={busy}
@@ -260,6 +261,7 @@ function RevisionDialog({
             <label className="stack">
               Instruction
               <textarea
+                aria-label="Instruction"
                 value={instruction}
                 rows={3}
                 disabled={busy}
@@ -271,6 +273,7 @@ function RevisionDialog({
         <label className="stack">
           {mode === "reject" ? "Rejection reason" : "Review note"}
           <textarea
+            aria-label={mode === "reject" ? "Rejection reason" : "Review note"}
             value={note}
             rows={2}
             disabled={busy}

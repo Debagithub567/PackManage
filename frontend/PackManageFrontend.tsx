@@ -92,6 +92,10 @@ export function PackManageFrontend({ view, actions }: FrontendProps) {
           />
         ) : screen === "create" ? (
           <CreateWorkspace
+            onReview={() => {
+              setInputsOpen(false);
+              actions.backToReview();
+            }}
             key={
               view.artwork
                 ? view.artwork.fileName +

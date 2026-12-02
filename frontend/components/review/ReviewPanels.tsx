@@ -43,6 +43,7 @@ export function QuestionCard({
       <label className="stack small">
         Answer
         <textarea
+          aria-label="Answer"
           rows={3}
           value={answer}
           disabled={busy}
@@ -123,6 +124,7 @@ export function ConflictCard({
       <label className="stack small">
         Resolution explanation
         <textarea
+          aria-label="Resolution explanation"
           rows={3}
           value={note}
           disabled={busy}
