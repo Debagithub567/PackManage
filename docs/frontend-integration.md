@@ -453,3 +453,23 @@ glyphs; unsupported characters (including emoji/CJK not covered by this font)
 stop export with an actionable error rather than silently dropping source text.
 Arbitrary scripts/complex shaping require future font support. No new library,
 AI call, persistence, final visual styling, or deployment is included in S6.
+
+## S7 approved frontend activation
+
+`app/page.tsx` now exports `frontend/integration/PackManageApp.tsx`, which owns the
+single `useWorkspace(services)` invocation. The temporary feasibility page has
+been removed. Approved React components use the existing contract without any
+backend/type changes. `frontend/reference/approved-index.html` remains an inert
+visual reference and is never imported or served as an application route.
+
+The approved stylesheet is unchanged. The input footer adds a matching Return to
+review control when existing analysis is available, so returning to unchanged
+inputs does not require another AI request. An unapplied PDF page selection disables
+analysis until loaded. Explicit accessible names keep populated textarea labels
+stable. Everything else follows the approved package's integration adaptations,
+including original artwork in place of illustrations and canonical location controls.
+
+Use `npm run check:core` for the existing pure contract/review/normalization/export
+checks and `npm run check:s7 -- --live` for the current browser flow. Earlier browser
+commands now target the S7 smoke because their original selectors belonged to the
+retired feasibility page. See `experiments/S7-results.md` for measured results.

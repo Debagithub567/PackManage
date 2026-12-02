@@ -7,13 +7,15 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "check": "tsc --noEmit",
-    "check:s1": "node experiments/check-s1.mjs",
+    "check:s1": "node experiments/check-s7.mjs --live",
     "postinstall": "node experiments/prepare-worker.mjs",
     "check:s2": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-contracts.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-workspace.mjs",
-    "check:s3": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-analysis.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-s3.mjs",
-    "check:s4": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-s4.mjs",
-    "check:s5": "node experiments/check-s5.mjs",
-    "check:s6": "node experiments/check-s6.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-export.mjs"
+    "check:s3": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-analysis.mjs && node experiments/check-s7.mjs --live",
+    "check:s4": "node experiments/check-s7.mjs",
+    "check:s5": "node experiments/check-s7.mjs",
+    "check:s6": "node experiments/check-s7.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-export.mjs",
+    "check:s7": "node experiments/check-s7.mjs",
+    "check:core": "npm run check:s2 && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-analysis.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-export.mjs"
   },
   "dependencies": {
     "@google/genai": "3.6.1",

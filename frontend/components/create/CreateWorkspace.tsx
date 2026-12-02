@@ -15,7 +15,8 @@ export function CreateWorkspace({ view, actions, onReview }: FrontendProps & { o
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
   const artwork = view.artwork;
   const coverage = artwork ? pageCoverage(artwork) : null;
-  const pagesChanged = artwork && [...artwork.pages.map((p) => p.pageNumber)].sort((a, b) => a - b).join(",") !== pages;
+  const loadedPages = artwork?.pages.map((p) => p.pageNumber).sort((a, b) => a - b).join(",");
+  const pagesChanged = !!artwork && loadedPages !== pages;
   async function upload(file?: File) {
     if (!file || busy) return;
     setLocalError("");
@@ -243,11 +244,11 @@ export function CreateWorkspace({ view, actions, onReview }: FrontendProps & { o
             <button disabled={busy} onClick={onReview}>Return to review</button>
           )}
           <button
-          className="primary"
-          disabled={busy || !artwork || !view.email.trim() || !!pagesChanged}
-          onClick={() => void actions.analyze()}
-        >
-          Analyze artwork
+            className="primary"
+            disabled={busy || !artwork || !view.email.trim() || pagesChanged}
+            onClick={() => void actions.analyze()}
+          >
+            Analyze artwork
           </button>
         </div>
       </div>
