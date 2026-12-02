@@ -1383,3 +1383,7 @@ select {
 .handoff-grid td:first-child {
   min-width: 65px;
 }
+
+/* Approval state is distinct from location verification. */
+.viewer .stage-content svg g[data-review-status="accepted"] circle,
+.viewer .stage-content svg g[data-review-status="edited"] circle { fill: var(--green); }

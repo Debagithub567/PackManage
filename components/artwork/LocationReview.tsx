@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { meaningfulLocation } from "../../lib/workspace";
 import { boxSchema } from "../../lib/contracts";
 import type { ArtworkPage, Revision } from "../../lib/contracts";
 import type { WorkspaceActions } from "../../lib/frontend";
@@ -36,7 +37,7 @@ export function LocationReview({ revision, pages, onVerify, onFlag, disabled }: 
       </select></label></p>
       <label>Page-specific location description<br /><textarea aria-label="Page-specific location description" value={description} disabled={disabled} rows={3}
         style={{ width: "100%", boxSizing: "border-box" }} onChange={e => setDescription(e.target.value)} /></label>
-      <button disabled={disabled || !pageNumber || !description.trim()} type="submit">Verify textual location</button>
+      <button disabled={disabled || !pageNumber || !meaningfulLocation(description)} type="submit">Verify textual location</button>
       <p>Textual verification clears the proposed box. Verify only an adequate location a designer can find.</p>
     </form>
   </section>;

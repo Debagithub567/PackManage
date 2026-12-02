@@ -16,6 +16,11 @@ export function emailLines(email: string) {
     .map((text, index) => ({ id: `L${index + 1}`, text }));
 }
 
+export function meaningfulLocation(description: string): boolean {
+  const text = description.trim();
+  return text.length >= 12 && !/not (?:located|found)|unknown|unlocated|unverified|confirm (?:the )?(?:intended|exact)|location (?:required|not supplied)|^flagged:|^(?:here|there|yes|ok|n\/?a)\b/i.test(text);
+}
+
 export function isApproved(revision: Revision) {
   return revision.status === "accepted" || revision.status === "edited";
 }
@@ -27,7 +32,7 @@ export function revisionBlockers(analysis: Analysis, revision: Revision): Blocke
   if (!revision.instruction.trim()) messages.push("Supply an actionable instruction.");
   const location = revision.location;
   const verifiedBox = location.boundingBox && boxSchema.safeParse(location.boundingBox).success;
-  const verifiedDescription = location.status === "user_verified" && location.description.trim();
+  const verifiedDescription = location.status === "user_verified" && meaningfulLocation(location.description);
   if (!location.pageNumber || location.status === "unverified" || (!verifiedBox && !verifiedDescription)) {
     messages.push("Verify the artwork box or a page-specific location description.");
   }
@@ -40,6 +45,7 @@ export function revisionBlockers(analysis: Analysis, revision: Revision): Blocke
 
 export function finalizationBlockers(analysis: Analysis): Blocker[] {
   const blockers: Blocker[] = [];
+  if (!analysis.revisions.some(isApproved)) blockers.push({ entityId: "workspace", message: "Approve at least one actionable issue before generating the designer brief." });
   for (const revision of analysis.revisions) {
     if (revision.status === "pending") blockers.push({ entityId: revision.id, message: "Review this proposed revision." });
     if (revision.status === "rejected" && !revision.reviewNote.trim()) blockers.push({ entityId: revision.id, message: "Explain the rejected instruction." });
@@ -106,9 +112,9 @@ export function verifyLocation(analysis: Analysis, id: string, pageNumber: numbe
   const revision = findRevision(analysis, id);
   const location = { ...revision.location, pageNumber, description: description ?? revision.location.description,
     boundingBox: description === undefined ? revision.location.boundingBox : null };
-  const adequate = description === undefined ? boxSchema.safeParse(location.boundingBox).success : !!description.trim();
+  const adequate = description === undefined ? boxSchema.safeParse(location.boundingBox).success : meaningfulLocation(description);
   if (!Number.isInteger(pageNumber) || pageNumber < 1 || !adequate) {
-    throw new Error("Supply a valid page and box or adequate location description.");
+    throw new Error("Supply a valid page and box or meaningful page-specific location description.");
   }
   return replaceRevision(analysis, { ...revision, status: "pending", location: { ...location, status: "user_verified" } });
 }

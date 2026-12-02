@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { boxSchema } from "../../../lib/contracts";
 import type { Revision } from "../../../lib/contracts";
 import type { FrontendProps } from "../../../lib/frontend";
 import { isApproved, revisionBlockers } from "../../../lib/workspace";
 import { LocationReview } from "../../../components/artwork/LocationReview";
+import { QuestionCard, ConflictCard } from "./ReviewPanels";
 import { Badge, Dialog } from "../shared/UI";
 
 interface Props extends FrontendProps {
@@ -21,9 +23,14 @@ export function RevisionCard({
   actions,
 }: Props) {
   const ref = useRef<HTMLElement>(null);
+  const [comment, setComment] = useState(r.reviewNote);
+  useEffect(() => setComment(r.reviewNote), [r.reviewNote]);
   const [dialog, setDialog] = useState<"edit" | "reject" | null>(null);
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
   const problems = view.analysis ? revisionBlockers(view.analysis, r) : [];
+  const canConfirmBox = !!view.artwork?.pages.some(p => p.pageNumber === r.location.pageNumber)
+    && boxSchema.safeParse(r.location.boundingBox).success;
+  const approvalProblems = canConfirmBox ? problems.filter(p => !p.message.startsWith("Verify the artwork")) : problems;
   useEffect(() => {
     if (selected)
       ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -51,7 +58,7 @@ export function RevisionCard({
             ? "Approved"
             : r.status === "pending"
               ? "Pending"
-              : "Rejected"}
+              : "Removed"}
         </Badge>
       </button>
       {selected && (
@@ -113,11 +120,15 @@ export function RevisionCard({
             {!r.sources.length && <p>No source supplied.</p>}
             <p className="small">{r.evidence}</p>
           </div>
-          {r.reviewNote && (
-            <p className={r.status === "rejected" ? "error" : "muted"}>
-              Review note · {r.reviewNote}
-            </p>
-          )}
+          {r.status !== "rejected" && <label className="stack small">
+            Brand manager comment
+            <textarea aria-label="Brand manager comment" rows={2} value={comment} disabled={busy} onChange={e => setComment(e.target.value)} />
+          </label>}
+          {r.reviewNote && <p className="small">{r.status === "rejected" ? "Removal note" : "Saved manager comment"} · {r.reviewNote}</p>}
+          {view.analysis?.clarifications.filter(q => q.revisionIds.includes(r.id) || r.clarificationIds.includes(q.id)).map(q =>
+            <QuestionCard key={`${q.id}:${q.answer}`} question={q} view={view} actions={actions} onSelect={actions.selectRevision} />)}
+          {view.analysis?.conflicts.filter(c => c.revisionIds.includes(r.id)).map(c =>
+            <ConflictCard key={`${c.id}:${c.resolutionNote}`} conflict={c} view={view} actions={actions} onSelect={actions.selectRevision} />)}
           <details className="location-review">
             <summary>Confirm or flag location</summary>
             {view.artwork && (
@@ -130,21 +141,24 @@ export function RevisionCard({
               />
             )}
           </details>
-          {problems.length > 0 && r.status === "pending" && (
+          {approvalProblems.length > 0 && r.status === "pending" && (
             <ul className="blockers">
-              {problems.map((p, i) => (
+              {approvalProblems.map((p, i) => (
                 <li key={i}>{p.message}</li>
               ))}
             </ul>
           )}
           <div className="row">
+            {r.status !== "rejected" && <button disabled={busy || comment.trim() === r.reviewNote} onClick={() => actions.commentRevision(r.id, comment)}>
+              {r.reviewNote ? "Update comment" : "Add comment"}
+            </button>}
             {r.status === "pending" ? (
               <button
                 className="primary"
-                disabled={busy || problems.length > 0}
-                onClick={() => actions.acceptRevision(r.id)}
+                disabled={busy || approvalProblems.length > 0 || comment.trim() !== r.reviewNote}
+                onClick={() => actions.acceptRevision(r.id, canConfirmBox)}
               >
-                Accept
+                Approve
               </button>
             ) : (
               <button
@@ -155,19 +169,21 @@ export function RevisionCard({
                 Reopen
               </button>
             )}
-            <button disabled={busy} onClick={() => setDialog("edit")}>
-              Edit
-            </button>
             {r.status !== "rejected" && (
               <button
                 className="quiet"
                 disabled={busy}
-                onClick={() => setDialog("reject")}
+                onClick={() => actions.rejectRevision(r.id, comment.trim() || "Removed by brand manager.")}
               >
-                Reject
+                Remove
               </button>
             )}
           </div>
+          {r.status === "pending" && <small>{canConfirmBox ? "Approve confirms this instruction and its displayed artwork location." : "Verify a meaningful page-specific location before approving."}</small>}
+          <details>
+            <summary>Edit instruction and secondary details</summary>
+            <button disabled={busy} onClick={() => setDialog("edit")}>Edit instruction</button>
+          </details>
         </div>
       )}
       {dialog && (

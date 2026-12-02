@@ -44,7 +44,7 @@ export function AnnotationOverlay({ page, revisions, markerNumbers, selectedRevi
       return <g key={revision.id} role="button" tabIndex={disabled ? -1 : 0}
         aria-label={`Annotation ${number}: ${revision.element} (${revision.id}), ${verified ? "verified" : "unverified"}`}
         aria-pressed={selected} aria-disabled={disabled} data-revision-id={revision.id}
-        data-marker-number={number} data-location-status={revision.location.status}
+        data-marker-number={number} data-review-status={revision.status} data-location-status={revision.location.status}
         style={{ pointerEvents: disabled ? "none" : "all", cursor: "pointer", outlineOffset: 3 }}
         onClick={() => onSelectRevision(revision.id)}
         onKeyDown={event => { if (!disabled && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSelectRevision(revision.id); } }}>

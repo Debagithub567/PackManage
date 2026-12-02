@@ -96,13 +96,14 @@ try {
   await card(boxed.id).getByText("Confirm or flag location", { exact: true }).click();
   await card(boxed.id).getByRole("button", { name: "Confirm box location", exact: true }).click();
   await card(boxed.id).getByRole("button", { name: "Flag incorrect location", exact: true }).click();
-  assert.equal(await annotation(boxed.id).getAttribute("data-location-status"), "unverified");
-  await card(boxed.id).getByRole("button", { name: "Confirm box location", exact: true }).click();
+  assert.equal(await annotation(boxed.id).count(), 0, "Flagging clears the unreliable box");
+  await card(boxed.id).getByLabel("Page-specific location description", { exact: true }).fill("Front panel lower left, at the original net weight declaration.");
+  await card(boxed.id).getByRole("button", { name: "Verify textual location", exact: true }).click();
   const backPage = actual.analysis.revisions.find(r => r.location.pageNumber === 2);
   if (backPage) { await select(backPage.id); assert.equal(await page.getByLabel("Artwork page", { exact: true }).inputValue(), "2"); }
   await page.screenshot({ path: path.join(output, live ? "review-live.png" : "review-replay.png"), fullPage: true });
   record("Bidirectional annotation/card selection, cross-page selection, overlay alignment, zoom and location confirmation/flagging passed");
-  assert(await page.getByRole("button", { name: "Approve & generate brief", exact: true }).isDisabled());
+  assert(await page.getByRole("button", { name: "Generate designer brief", exact: true }).isDisabled());
   await page.getByRole("button", { name: "Preview draft", exact: true }).click();
   await page.getByRole("heading", { name: "Revision brief", exact: true }).waitFor();
   assert(await page.getByRole("button", { name: "Download approved PDF", exact: true }).isDisabled());
@@ -121,8 +122,8 @@ try {
   assert.equal(hash(await readFile(original)), hash(await readFile(fixture)));
   await page.getByRole("button", { name: "Return to review", exact: true }).click();
   record("Draft handoff, real draft PDF parsing, blocked approved export and byte-identical original download passed");
-  await page.getByRole("tab", { name: /^Questions/ }).click();
   for (const q of actual.analysis.clarifications) {
+    if (q.revisionIds.length) await select(q.revisionIds[0]);
     const panel = card(q.id);
     await panel.getByLabel("Answer", { exact: true }).fill("yup i know");
     await panel.getByRole("button", { name: "Submit answer", exact: true }).click();
@@ -137,46 +138,57 @@ try {
     await panel.getByRole("button", { name: "Confirm answer & resolve", exact: true }).click();
     assert.match(await panel.textContent(), /Resolved/);
   }
-  await page.getByRole("tab", { name: /^Conflicts/ }).click();
   for (const c of actual.analysis.conflicts) {
+    if (c.revisionIds.length) await select(c.revisionIds[0]);
     await card(c.id).getByLabel("Resolution explanation", { exact: true }).fill("Product team confirms observed artwork as the baseline and authorizes the requested replacement.");
     await card(c.id).getByRole("button", { name: "Resolve conflict", exact: true }).click();
     assert.match(await card(c.id).textContent(), /Resolved/);
   }
-  await page.getByRole("tab", { name: "Protected", exact: true }).click();
-  for (const [i, p] of actual.analysis.protectedElements.entries()) await card(p.id).getByRole("button", { name: i % 2 ? "Exclude" : "Confirm protection", exact: true }).click();
-  await page.getByRole("tab", { name: "Revisions", exact: true }).click();
+  if (actual.analysis.protectedElements.length > 1) await card(actual.analysis.protectedElements.at(-1).id).getByRole("button", { name: "Exclude", exact: true }).click();
+  if (actual.analysis.protectedElements.length) {
+    const protection = card(actual.analysis.protectedElements[0].id);
+    await protection.getByText("Edit preservation instruction", { exact: true }).click();
+    await protection.getByLabel("Preservation instruction", { exact: true }).fill("Manager confirms branding and clear space must stay unchanged.");
+    await page.getByRole("button", { name: "Confirm all remaining protected elements", exact: true }).click();
+    assert.match(await protection.textContent(), /confirmed/);
+  }
   const rejectedId = actual.analysis.revisions.at(-1).id;
   for (const r of actual.analysis.revisions) {
     await select(r.id);
     if (r.id === rejectedId) {
-      await card(r.id).getByRole("button", { name: "Reject", exact: true }).click();
-      await page.getByRole("dialog").getByLabel("Rejection reason", { exact: true }).fill("Withdrawn by product team for this smoke test.");
-      await page.getByRole("dialog").getByRole("button", { name: "Reject revision", exact: true }).click();
+      await card(r.id).getByRole("button", { name: "Remove", exact: true }).click();
+      assert.equal(await annotation(r.id).count(), 0);
       continue;
     }
     const details = card(r.id).locator(".location-review");
     if (!await details.getAttribute("open").then(x => x !== null)) await details.locator("summary").click();
-    if (r.location.boundingBox && [1, 2].includes(r.location.pageNumber)) await card(r.id).getByRole("button", { name: "Confirm box location", exact: true }).click();
-    else {
+    if (!await card(r.id).getByRole("button", { name: "Confirm box location", exact: true }).isEnabled()) {
       await card(r.id).getByLabel("Page-specific location description", { exact: true }).fill("Front panel: product declaration area, as reviewed against the original artwork.");
       await card(r.id).getByRole("button", { name: "Verify textual location", exact: true }).click();
     }
     // Exercise normal acceptance when its business prerequisites are complete.
-    if (await card(r.id).getByRole("button", { name: "Accept", exact: true }).isEnabled()) {
-      await card(r.id).getByRole("button", { name: "Accept", exact: true }).click();
+    if (await card(r.id).getByRole("button", { name: "Approve", exact: true }).isEnabled()) {
+      await card(r.id).getByRole("button", { name: "Approve", exact: true }).click();
       await card(r.id).getByRole("button", { name: "Reopen", exact: true }).click();
     }
-    await card(r.id).getByRole("button", { name: "Edit", exact: true }).click();
+    await card(r.id).getByLabel("Brand manager comment", { exact: true }).fill("Manager: preserve clear space around this change.");
+    await card(r.id).getByRole("button", { name: "Add comment", exact: true }).click();
+    assert.match(await card(r.id).textContent(), /Saved manager comment/);
+    if (await card(r.id).getByRole("button", { name: "Approve", exact: true }).isEnabled()) {
+      await card(r.id).getByRole("button", { name: "Approve", exact: true }).click();
+      await card(r.id).getByRole("button", { name: "Reopen", exact: true }).click();
+    }
+    await card(r.id).getByText("Edit instruction and secondary details", { exact: true }).click();
+    await card(r.id).getByRole("button", { name: "Edit instruction", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Review note", { exact: true }).fill("Human reviewed actionable instruction for smoke verification.");
+    await dialog.getByLabel("Review note", { exact: true }).fill("Manager: preserve clear space around this change.");
     if (["replace", "add"].includes(r.operation) && !r.newValue) await dialog.getByLabel("Proposed value", { exact: true }).fill("Product-team approved replacement");
     await dialog.getByRole("button", { name: "Save and approve", exact: true }).click();
     assert.equal(await card(r.id).locator(".revision-head .badge").textContent(), "Approved");
   }
-  assert(await page.getByRole("button", { name: "Approve & generate brief", exact: true }).isEnabled());
+  assert(await page.getByRole("button", { name: "Generate designer brief", exact: true }).isEnabled());
   record(`Review passed: ${actual.analysis.clarifications.length} clarifications, ${actual.analysis.conflicts.length} conflicts, ${actual.analysis.protectedElements.length} protections; edit/accept/reopen/reject and summary/finalization rules`);
-  await page.getByRole("button", { name: "Approve & generate brief", exact: true }).click();
+  await page.getByRole("button", { name: "Generate designer brief", exact: true }).click();
   const approved = await download("Download approved PDF", live ? "live-approved.pdf" : "replay-approved.pdf");
   const approvedText = await pdfText(approved);
   assert.match(approvedText, /APPROVED/);
@@ -193,13 +205,11 @@ try {
   record("Approved PDF parsed, mobile handoff fits viewport, material review changes invalidate finalization");
   // Explicit provider error only in this test; successful real results must remain intact.
   await page.getByRole("button", { name: "Return to review", exact: true }).click();
-  await page.getByRole("tab", { name: /^Questions/ }).click();
   await page.getByText("Reanalyze with recorded answers", { exact: true }).click();
   await page.route("**/api/analyze", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ success: false, error: { code: "AI_UNAVAILABLE", message: "Smoke test provider unavailable; retry later.", retryable: true } }) }));
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Reanalyze artwork", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Smoke test provider unavailable" }).waitFor();
-  await page.getByRole("tab", { name: "Revisions", exact: true }).click();
   assert.equal(await page.locator(".revision-head").count(), actual.analysis.revisions.length);
   assert.equal(requests, 2, "Exactly one analysis and one explicit failure; no implicit AI calls");
   assert.deepEqual(errors, []);

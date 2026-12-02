@@ -78,7 +78,24 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
       setState(current => current.artwork?.pages.some(p => p.pageNumber === pageNumber) ? { ...current, selectedPageNumber: pageNumber } : current);
     },
     toggleAnnotations() { setState(current => ({ ...current, showAnnotations: !current.showAnnotations })); },
-    acceptRevision(id) { changeAnalysis(analysis => decideRevision(analysis, id, "accept")); },
+    acceptRevision(id, confirmDisplayedLocation = false) {
+      changeAnalysis(analysis => {
+        const revision = analysis.revisions.find(r => r.id === id);
+        if (confirmDisplayedLocation && revision?.location.status === "unverified") {
+          if (!state.artwork?.pages.some(p => p.pageNumber === revision.location.pageNumber)) throw new Error("Verify the location on a selected page first.");
+          analysis = verifyLocation(analysis, id, revision.location.pageNumber!);
+        }
+        return decideRevision(analysis, id, "accept");
+      });
+    },
+    commentRevision(id, comment) {
+      changeAnalysis(analysis => {
+        const revision = analysis.revisions.find(r => r.id === id);
+        if (!revision) throw new Error("Issue not found.");
+        const edited = editRevision(analysis, id, { ...revision, reviewNote: comment });
+        return { ...edited, revisions: edited.revisions.map(r => r.id === id ? { ...r, reviewNote: comment.trim() } : r) };
+      });
+    },
     saveRevision(id, updates, approve = false) { changeAnalysis(analysis => editRevision(analysis, id, updates, approve)); },
     rejectRevision(id, note) { changeAnalysis(analysis => decideRevision(analysis, id, "reject", note)); },
     reopenRevision(id) { changeAnalysis(analysis => decideRevision(analysis, id, "reopen")); },
@@ -90,7 +107,7 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
     },
     flagLocation(id) {
       changeAnalysis(analysis => ({ ...analysis, revisions: analysis.revisions.map(r => r.id === id ? {
-        ...r, status: "pending", location: { ...r.location, status: "unverified" },
+        ...r, status: "pending", location: { ...r.location, boundingBox: null, status: "unverified", description: `Flagged: ${r.location.description}` },
       } : r) }));
     },
     answerQuestion(id, answer) { changeAnalysis(analysis => updateQuestion(analysis, id, "answer", answer)); },
@@ -107,8 +124,14 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
         };
       });
     },
-    reviewProtection(id, status) {
-      changeAnalysis(analysis => ({ ...analysis, protectedElements: analysis.protectedElements.map(p => p.id === id ? { ...p, status } : p) }));
+    reviewProtection(id, status, updates) {
+      changeAnalysis(analysis => {
+        if (updates && !updates.element.trim()) throw new Error("Provide a protected element name.");
+        return { ...analysis, protectedElements: analysis.protectedElements.map(p => p.id === id ? { ...p, ...updates, status } : p) };
+      });
+    },
+    confirmProtections() {
+      changeAnalysis(analysis => ({ ...analysis, protectedElements: analysis.protectedElements.map(p => p.status === "pending" ? { ...p, status: "confirmed" } : p) }));
     },
     finalize() {
       setState(current => {

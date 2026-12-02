@@ -72,3 +72,10 @@ assert.equal(analysis.revisions[0].status, "pending");
 assert.equal(analysis.revisions[0].location.status, "unverified");
 assert.deepEqual(emailLines(" First line\r\n\nSecond line "), [{ id: "L1", text: "First line" }, { id: "L2", text: "Second line" }]);
 console.log("S2 review checks passed: human decisions, locations, targeted answers, blockers, removal, fresh analysis reset.");
+
+assert(finalizationBlockers({ ...initial, revisions: [] }).some(b => b.entityId === "workspace"));
+for (const description of ["Not located", "Unknown", "Not located: weight. Confirm the intended element."]) {
+  assert.throws(() => verifyLocation(initial, "R1", 1, description), /meaningful page-specific/);
+}
+const textLocated = verifyLocation(initial, "R1", 1, "Front panel lower left, immediately below the product name.");
+assert.equal(textLocated.revisions[0].location.boundingBox, null);

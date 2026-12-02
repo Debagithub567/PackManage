@@ -145,50 +145,27 @@ export function ConflictCard({
 }
 export function ProtectedPanel({ view, actions }: FrontendProps) {
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
-  return (
-    <>
-      {view.analysis?.protectedElements.length ? (
-        view.analysis.protectedElements.map((p) => (
-          <article className="item aux" key={p.id} id={`review-${p.id}`}>
-            <div className="row between">
-              <h3>{p.element}</h3>
-              <Badge
-                tone={
-                  p.status === "confirmed"
-                    ? "good"
-                    : p.status === "pending"
-                      ? "warn"
-                      : ""
-                }
-              >
-                {p.status}
-              </Badge>
-            </div>
-            <p className="small">
-              Page {p.location.pageNumber ?? "unknown"} ·{" "}
-              {p.location.description}
-            </p>
-            <p className="small">{p.reason}</p>
-            <div className="row">
-              <button
-                disabled={busy || p.status === "confirmed"}
-                onClick={() => actions.reviewProtection(p.id, "confirmed")}
-              >
-                Confirm protection
-              </button>
-              <button
-                className="quiet"
-                disabled={busy || p.status === "excluded"}
-                onClick={() => actions.reviewProtection(p.id, "excluded")}
-              >
-                Exclude
-              </button>
-            </div>
-          </article>
-        ))
-      ) : (
-        <p className="empty">No suggested protections.</p>
-      )}
-    </>
-  );
+  return <>
+    {!!view.analysis?.protectedElements.some(p => p.status === "pending") && <button disabled={busy} onClick={actions.confirmProtections}>Confirm all remaining protected elements</button>}
+    {view.analysis?.protectedElements.map(p => <ProtectionCard key={p.id} element={p} view={view} actions={actions} />)}
+    {!view.analysis?.protectedElements.length && <p className="small">No suggested protected elements.</p>}
+  </>;
+}
+function ProtectionCard({ element: p, view, actions }: FrontendProps & { element: NonNullable<FrontendProps["view"]["analysis"]>["protectedElements"][number] }) {
+  const [element, setElement] = useState(p.element);
+  const [reason, setReason] = useState(p.reason);
+  const busy = view.isUploading || view.isAnalyzing || view.isExporting;
+  function saveDraft() {
+    if (element.trim() && (element !== p.element || reason !== p.reason)) actions.reviewProtection(p.id, "pending", { element: element.trim(), reason: reason.trim() });
+  }
+  return <article className="item aux" id={`review-${p.id}`}>
+    <div className="row between"><strong>{p.element}</strong><Badge tone={p.status === "confirmed" ? "good" : p.status === "pending" ? "warn" : ""}>{p.status}</Badge></div>
+    <p className="small">{p.reason}</p>
+    <details><summary>Edit preservation instruction</summary>
+      <label className="stack small">Element<input aria-label="Protected element" value={element} disabled={busy} onChange={e => setElement(e.target.value)} onBlur={saveDraft} /></label>
+      <label className="stack small">Preservation instruction<textarea aria-label="Preservation instruction" value={reason} disabled={busy} onChange={e => setReason(e.target.value)} onBlur={saveDraft} /></label>
+    </details>
+    <div className="row"><button disabled={busy || !element.trim() || p.status === "confirmed"} onClick={() => actions.reviewProtection(p.id, "confirmed", { element: element.trim(), reason: reason.trim() })}>Confirm protection</button>
+      <button className="quiet" disabled={busy || p.status === "excluded"} onClick={() => actions.reviewProtection(p.id, "excluded")}>Exclude</button></div>
+  </article>;
 }

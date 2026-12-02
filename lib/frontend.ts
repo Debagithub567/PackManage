@@ -24,7 +24,8 @@ export interface WorkspaceActions {
   selectRevision(id: string): void;
   selectPage(pageNumber: number): void;
   toggleAnnotations(): void;
-  acceptRevision(id: string): void;
+  acceptRevision(id: string, confirmDisplayedLocation?: boolean): void;
+  commentRevision(id: string, comment: string): void;
   saveRevision(id: string, updates: RevisionEdit, approve?: boolean): void;
   rejectRevision(id: string, note: string): void;
   reopenRevision(id: string): void;
@@ -35,7 +36,8 @@ export interface WorkspaceActions {
   resolveQuestion(id: string): void;
   deferQuestion(id: string): void;
   resolveConflict(id: string, note: string): void;
-  reviewProtection(id: string, status: "confirmed" | "excluded"): void;
+  reviewProtection(id: string, status: "pending" | "confirmed" | "excluded", updates?: { element: string; reason: string }): void;
+  confirmProtections(): void;
   finalize(): void;
   openPackage(): void;
   backToReview(): void;
