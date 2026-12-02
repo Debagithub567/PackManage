@@ -53,7 +53,7 @@ export function AnnotationOverlay({ page, revisions, markerNumbers, selectedRevi
         <rect {...rectangle} data-annotation-box={revision.id} fill={selected ? "rgba(0,0,0,0.12)" : "transparent"}
           stroke="#111827" strokeWidth={selected ? 3 : 2} strokeDasharray={verified ? undefined : "6 4"} vectorEffect="non-scaling-stroke" />
         <circle cx={cx} cy={cy} r={radius} fill={selected ? "#111827" : "white"} stroke="#111827" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={14 * unit} fontFamily="sans-serif" fontWeight="bold" fill={selected ? "white" : "#111827"}>{String(number).padStart(2, "0")}</text>
+        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={14 * unit} fontFamily="sans-serif" fontWeight="bold" fill={selected ? "white" : "#111827"}>{number}</text>
       </g>;
     })}
   </svg>;

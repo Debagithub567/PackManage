@@ -25,6 +25,7 @@ export interface WorkspaceActions {
   selectRevision(id: string): void;
   selectPage(pageNumber: number): void;
   toggleAnnotations(): void;
+  reviewIssue(id: string, decision: "approve" | "delete", comment: string, location?: { pageNumber: number; description: string }): void;
   acceptRevision(id: string, confirmDisplayedLocation?: boolean): void;
   commentRevision(id: string, comment: string): void;
   saveRevision(id: string, updates: RevisionEdit, approve?: boolean): void;

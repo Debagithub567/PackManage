@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { analysisSchema, analyzeRequestSchema, analyzeResponseSchema } from "../lib/contracts";
 import type { Analysis } from "../lib/contracts";
 import type { FrontendProps, WorkspaceActions, WorkspaceServices, WorkspaceView } from "../lib/frontend";
-import { decideRevision, editRevision, finalizationBlockers, initializeReview, reviewSummary, updateQuestion, verifyLocation } from "../lib/workspace";
+import { decideRevision, editRevision, generationAnalysis, reviewIssue, finalizationBlockers, initializeReview, reviewSummary, updateQuestion, verifyLocation } from "../lib/workspace";
 
 type State = Omit<WorkspaceView, "summary" | "blockers">;
 const emptyState = (): State => ({
@@ -62,7 +62,8 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
         if (!response.success) throw new Error(response.error.message);
         const analysis = initializeReview(analysisSchema.parse(response.analysis), request.answers);
         if (ticket === pendingInput.current) setState(current => ({ ...current, analysis, screen: "review",
-          isAnalyzing: false, finalized: false, selectedRevisionId: null }));
+          isAnalyzing: false, finalized: false, showAnnotations: true, selectedRevisionId: analysis.revisions[0]?.id ?? null,
+          selectedPageNumber: analysis.revisions[0]?.location.pageNumber && current.artwork?.pages.some(p => p.pageNumber === analysis.revisions[0].location.pageNumber) ? analysis.revisions[0].location.pageNumber : current.selectedPageNumber }));
       } catch (error) {
         if (ticket === pendingInput.current) setState(current => ({ ...current, isAnalyzing: false, error: message(error) }));
       }
@@ -71,13 +72,26 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
       setState(current => {
         const revision = current.analysis?.revisions.find(r => r.id === id);
         const availablePage = current.artwork?.pages.some(p => p.pageNumber === revision?.location.pageNumber);
-        return revision ? { ...current, selectedRevisionId: id, selectedPageNumber: availablePage ? revision.location.pageNumber! : current.selectedPageNumber } : current;
+        return revision ? { ...current, error: null, selectedRevisionId: id, selectedPageNumber: availablePage ? revision.location.pageNumber! : current.selectedPageNumber } : current;
       });
     },
     selectPage(pageNumber) {
       setState(current => current.artwork?.pages.some(p => p.pageNumber === pageNumber) ? { ...current, selectedPageNumber: pageNumber } : current);
     },
     toggleAnnotations() { setState(current => ({ ...current, showAnnotations: !current.showAnnotations })); },
+    reviewIssue(id, decision, comment, location) {
+      setState(current => {
+        if (!current.analysis || !current.artwork || current.isAnalyzing || current.isExporting) return current;
+        try {
+          const analysis = reviewIssue(current.analysis, id, decision, comment, current.artwork.pages, location);
+          const index = analysis.revisions.findIndex(r => r.id === id);
+          const following = [...analysis.revisions.slice(index + 1), ...analysis.revisions.slice(0, index)].find(r => r.status === "pending");
+          const selected = following ?? analysis.revisions[index];
+          const pageNumber = current.artwork.pages.some(p => p.pageNumber === selected.location.pageNumber) ? selected.location.pageNumber! : current.selectedPageNumber;
+          return { ...current, analysis, selectedRevisionId: selected.id, selectedPageNumber: pageNumber, showAnnotations: true, finalized: false, error: null };
+        } catch (error) { return { ...current, error: message(error) }; }
+      });
+    },
     acceptRevision(id, confirmDisplayedLocation = false) {
       changeAnalysis(analysis => {
         const revision = analysis.revisions.find(r => r.id === id);
@@ -135,10 +149,11 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
     },
     finalize() {
       setState(current => {
-        const problems = current.analysis ? finalizationBlockers(current.analysis) : [{ message: "Analyze artwork first." }];
+        const analysis = current.analysis ? generationAnalysis(current.analysis) : null;
+        const problems = analysis ? finalizationBlockers(analysis) : [{ message: "Analyze artwork first." }];
         if (current.isAnalyzing || current.isUploading) return { ...current, error: "Wait for processing to finish." };
         return problems.length ? { ...current, finalized: false, error: problems.map(p => p.message).join(" ") }
-          : { ...current, finalized: true, screen: "package", showAnnotations: true, error: null };
+          : { ...current, analysis, finalized: true, screen: "package", showAnnotations: true, error: null };
       });
     },
     openPackage() { setState(current => current.analysis ? { ...current, screen: "package" } : current); },

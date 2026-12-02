@@ -76,7 +76,7 @@ export function PackManageFrontend({ view, actions }: FrontendProps) {
         )}
       </header>
       <main>
-        {!landing && view.error && (
+        {!landing && screen !== "review" && view.error && (
           <div className="shell error-banner">
             <p className="notice error" role="alert">
               {view.error}

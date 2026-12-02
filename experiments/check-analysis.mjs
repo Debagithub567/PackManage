@@ -91,3 +91,11 @@ ambiguousWeight.revisions[0].newValue = null;
 const ambiguousEmail = "Change pack weight to 500 g or to 600 g.";
 ambiguousWeight.revisions[0].sources[0].quote = ambiguousEmail;
 assert.equal(normalizeAnalysis(ambiguousWeight, { ...weightRequest, email: ambiguousEmail }).revisions[0].newValue, null, "Do not recover an ambiguous target weight");
+
+const addition = structuredClone(proposal);
+addition.revisions[0] = { ...addition.revisions[0], element: "New badge", operation: "add", newValue: "New badge", currentValue: "Hallucinated existing badge", artworkMatch: "located", location: { pageNumber: 1, boundingBox: [800,500,900,800], description: "Proposed placement in the blank front footer." }, sources: [{ type: "email", referenceId: "L1", quote: "Add New badge in the blank front footer." }] };
+const proposed = normalizeAnalysis(addition, { ...request, email: "Add New badge in the blank front footer." });
+assert.equal(proposed.revisions[0].currentValue, null);
+assert.deepEqual(proposed.revisions[0].location.boundingBox, [800,500,900,800]);
+addition.revisions[0].artworkMatch = "uncertain";
+assert.equal(normalizeAnalysis(addition, { ...request, email: "Add New badge in the blank front footer." }).revisions[0].location.boundingBox, null);

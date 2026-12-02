@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FrontendProps } from "../../../lib/frontend";
 import { numberRevisions } from "../../../lib/artwork/annotations";
 import { AnnotationOverlay } from "../../../components/artwork/AnnotationOverlay";
@@ -16,6 +16,15 @@ export function ArtworkCanvas({
 }: FrontendProps & { packageMode?: ExportMode }) {
   const [zoom, setZoom] = useState(1);
   const [failed, setFailed] = useState<string | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 500, height: 480 });
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setSize({ width: Math.max(1, element.clientWidth - 32), height: Math.max(1, element.clientHeight - 32) }));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const artwork = view.artwork;
   if (!artwork) return null;
   const page = artwork.pages.find(
@@ -46,7 +55,7 @@ export function ArtworkCanvas({
             page.
           </p>
         )}
-      <div className="viewer-stage">
+      <div className="viewer-stage" ref={stage}>
         <div className="stage-align">
           {!page || !page.previewUrl || page.width <= 0 || page.height <= 0 ? (
             <p role="alert">Choose an available artwork page.</p>
@@ -59,7 +68,7 @@ export function ArtworkCanvas({
             <div
               className="stage-content"
               style={{
-                width: `${zoom * 100}%`,
+                width: page ? Math.min(size.width, size.height * page.width / page.height) * zoom : size.width,
                 aspectRatio: `${page.width}/${page.height}`,
                 position: "relative",
               }}

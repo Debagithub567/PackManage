@@ -1,5 +1,5 @@
 import { boxSchema } from "./contracts.ts";
-import type { Analysis, AnalyzeRequest, Blocker, Clarification, Revision, RevisionEdit, ReviewSummary } from "./contracts.ts";
+import type { Analysis, AnalyzeRequest, ArtworkPage, Blocker, Clarification, Revision, RevisionEdit, ReviewSummary } from "./contracts.ts";
 
 export function questionAnswerError(question: Clarification, answer: string): string | null {
   if (!answer.trim()) return "Supply a clarification answer.";
@@ -8,6 +8,8 @@ export function questionAnswerError(question: Clarification, answer: string): st
   if (specific && /^(?:(?:yes|yeah|yep|yup|ok|okay|sure|right)(?: i know| got it)?|i know|got it|noted|understood|do it|tbd|whatever)$/.test(words)) {
     return "Provide the specific replacement value, copy or details requested; an acknowledgement does not answer this question.";
   }
+  if (specific && /^(?:not sure|unknown|no idea|i dont know|i do not know|later|pending)$/.test(words)) return "Provide the requested approved information before approving.";
+  if (question.targets.some(t => t.field === "newValue") && /weight|nutrition|energy|capacity|volume/i.test(question.question) && !/\d(?:[.,]\d+)?\s*(?:kcal|kj|kg|mg|g|ml|l|%)/i.test(answer)) return "Provide the approved numerical value and unit.";
   return null;
 }
 
@@ -28,7 +30,6 @@ export function isApproved(revision: Revision) {
 export function revisionBlockers(analysis: Analysis, revision: Revision): Blocker[] {
   const messages: string[] = [];
   if (["replace", "add"].includes(revision.operation) && !revision.newValue?.trim()) messages.push("Supply the approved replacement value.");
-  if (revision.operation === "review" && !revision.reviewNote.trim()) messages.push("Document the actionable review instruction or nonblocking dependency in a review note.");
   if (!revision.instruction.trim()) messages.push("Supply an actionable instruction.");
   const location = revision.location;
   const verifiedBox = location.boundingBox && boxSchema.safeParse(location.boundingBox).success;
@@ -52,13 +53,12 @@ export function finalizationBlockers(analysis: Analysis): Blocker[] {
     if (isApproved(revision)) blockers.push(...revisionBlockers(analysis, revision));
   }
   for (const q of analysis.clarifications) {
+    if (!q.revisionIds.some(id => analysis.revisions.some(r => r.id === id && r.status !== "rejected"))) continue;
     if (q.blocking && (q.status !== "answered" || q.resolution !== "resolved" || questionAnswerError(q, q.answer))) blockers.push({ entityId: q.id, message: "Submit the requested details, review the affected instruction and confirm the answer. Answer later keeps this blocked." });
   }
   for (const c of analysis.conflicts) {
+    if (!c.revisionIds.some(id => analysis.revisions.some(r => r.id === id && r.status !== "rejected"))) continue;
     if (c.blocking && !c.resolutionNote.trim()) blockers.push({ entityId: c.id, message: "Record a conflict resolution." });
-  }
-  for (const protection of analysis.protectedElements) {
-    if (protection.status === "pending") blockers.push({ entityId: protection.id, message: "Review this protected element." });
   }
   return blockers;
 }
@@ -139,7 +139,7 @@ export function updateQuestion(analysis: Analysis, id: string, action: "answer" 
     }),
     revisions: analysis.revisions.map(revision => {
       if (!affected.has(revision.id)) return revision;
-      let updated = { ...revision, status: "pending" as const };
+      let updated = { ...revision, status: revision.status === "rejected" ? "rejected" as const : "pending" as const };
       if (action === "answer" && value !== question.answer) {
         updated = { ...updated, sources: revision.sources.filter(s => !(s.type === "answer" && s.referenceId === id)) };
       }
@@ -167,4 +167,62 @@ export function initializeReview(analysis: Analysis, suppliedAnswers: AnalyzeReq
     conflicts: analysis.conflicts.map(c => ({ ...c, resolutionNote: "" })),
     protectedElements: analysis.protectedElements.map(p => ({ ...p, status: "pending" })),
   };
+}
+
+// One manager action, one immutable transaction. Failures never partially approve.
+export function reviewIssue(analysis: Analysis, id: string, decision: "approve" | "delete", comment: string, pages: readonly Pick<ArtworkPage, "pageNumber">[], location?: { pageNumber: number; description: string }): Analysis {
+  const original = findRevision(analysis, id);
+  if (decision === "delete") return decideRevision(analysis, id, "reject", comment.trim() || "Deleted by brand manager.");
+  let next = analysis;
+  for (const question of analysis.clarifications.filter(q => (q.revisionIds.includes(id) || original.clarificationIds.includes(q.id)) && q.resolution !== "resolved" && q.blocking)) {
+    const answer = question.answer.trim() || comment.trim() || (/where|locat/i.test(question.question) ? location?.description.trim() : "") || "";
+    const error = questionAnswerError(question, answer);
+    if (error) throw new Error(answer ? error : `Please answer: ${question.question}`);
+    next = updateQuestion(next, question.id, "answer", answer);
+    if (question.targets.length) next = updateQuestion(next, question.id, "apply");
+    else {
+      const r = findRevision(next, id);
+      next = replaceRevision(next, { ...r, instruction: `${r.instruction} Manager clarification: ${answer}`,
+        sources: [...r.sources, { type: "answer", referenceId: question.id, quote: answer }] });
+    }
+    next = updateQuestion(next, question.id, "resolve");
+  }
+  for (const conflict of next.conflicts.filter(c => c.revisionIds.includes(id) && c.blocking && !c.resolutionNote.trim())) {
+    const error = questionAnswerError({ id: conflict.id, question: "Provide the specific conflict resolution", targets: [], revisionIds: [id], blocking: true, reason: conflict.description, answer: "", status: "unanswered", resolution: "open" }, comment);
+    if (error) throw new Error("Explain the intended correction in the comment before approving.");
+    next = { ...next, conflicts: next.conflicts.map(c => c.id === conflict.id ? { ...c, resolutionNote: comment.trim() } : c),
+      revisions: next.revisions.map(r => conflict.revisionIds.includes(r.id) && r.status !== "rejected" ? { ...r, status: "pending" } : r) };
+  }
+  let revision = findRevision(next, id);
+  if (location) {
+    if (!pages.some(p => p.pageNumber === location.pageNumber)) throw new Error("Choose an uploaded artwork page.");
+    next = verifyLocation(next, id, location.pageNumber, location.description);
+  } else if (pages.some(p => p.pageNumber === revision.location.pageNumber) && boxSchema.safeParse(revision.location.boundingBox).success) {
+    next = verifyLocation(next, id, revision.location.pageNumber!);
+  } else if (!pages.some(p => p.pageNumber === revision.location.pageNumber) || revision.location.status !== "user_verified") {
+    throw new Error("Location not found. Confirm where this change belongs.");
+  }
+  revision = findRevision(next, id);
+  const instruction = /^(?:Obtain the authorized|Confirm the exact requested)/i.test(revision.instruction) && (revision.newValue || revision.operation === "remove")
+    ? `${revision.operation === "remove" ? "Remove" : revision.operation === "add" ? "Add" : "Replace"} ${revision.element}${revision.newValue ? ` with ${revision.newValue}` : ""} at the confirmed location.` : revision.instruction;
+  next = replaceRevision(next, { ...revision, instruction, reviewNote: comment.trim() });
+  return decideRevision(next, id, "accept");
+}
+
+export const preservationInstruction = "Preserve all artwork elements not explicitly identified for modification in this brief.";
+export function generationAnalysis(analysis: Analysis): Analysis {
+  const approved = analysis.revisions.filter(isApproved);
+  return { ...analysis, protectedElements: analysis.protectedElements.map(p => {
+    if (p.status === "excluded") return p;
+    const name = p.element.toLowerCase();
+    const conflicts = approved.some(r => {
+      const element = r.element.toLowerCase();
+      if (name.length >= 4 && (element.includes(name) || name.includes(element))) return true;
+      if (r.location.pageNumber !== p.location.pageNumber || !r.location.boundingBox || !p.location.boundingBox) return false;
+      const [a,b,c,d] = r.location.boundingBox, [e,f,g,h] = p.location.boundingBox;
+      const overlap = Math.max(0, Math.min(c,g)-Math.max(a,e))*Math.max(0, Math.min(d,h)-Math.max(b,f));
+      return overlap / Math.min((c-a)*(d-b), (g-e)*(h-f)) > 0.5;
+    });
+    return { ...p, status: conflicts ? "excluded" : "confirmed" };
+  }) };
 }

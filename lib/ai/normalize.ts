@@ -34,6 +34,7 @@ export function normalizeAnalysis(value: unknown, request: AnalyzeRequest): Anal
   const comparable = (value: string) => value.normalize("NFKC").toLowerCase().replace(/(\d)\s+(kg|mg|g|ml|l)\b/g, "$1$2");
   const revisions = proposal.revisions.map(({ artworkMatch, requestedCurrentValue, ...revision }) => {
     validateSources(revision.sources);
+    if (revision.operation === "add") revision.currentValue = null;
     const originals = revision.sources.map(source => (source.type === "email" ? lines : answers).get(source.referenceId)!);
     // Only an explicitly named, source-supported old claim can contradict a match.
     // Numeric baseline discrepancies remain conflicts rather than missing elements.

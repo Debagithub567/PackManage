@@ -1387,3 +1387,21 @@ select {
 /* Approval state is distinct from location verification. */
 .viewer .stage-content svg g[data-review-status="accepted"] circle,
 .viewer .stage-content svg g[data-review-status="edited"] circle { fill: var(--green); }
+
+/* Focused manager review: one issue and its actions, beside a whole-page fit. */
+.focused-review .heading { margin-bottom: 16px; }
+.focused-review .heading h1 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
+.active-issue { min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.issue-content { display: grid; gap: 12px; }
+.issue-content h2 { font-size: 1.35rem; overflow-wrap: anywhere; }
+.issue-instruction { color: var(--white); line-height: 1.45; }
+.issue-questions { margin: 0; font-size: .85rem; max-height: 90px; overflow: auto; }
+.inline-location { display: grid; gap: 8px; }
+.inline-location select { padding-block: 4px; }
+.issue-navigation { border-top: 1px solid var(--line); padding-top: 12px; margin-top: auto; }
+.location-correction { justify-self: start; padding: 0 !important; }
+.focused-review progress { width: 100%; height: 7px; margin: 12px 0; accent-color: var(--green); }
+.preservation-summary { margin-top: 12px; }
+.preservation-summary label { margin-top: 8px; }
+.focused-review .viewer .stage-align { display: grid; place-items: center; min-height: 100%; width: max-content; }
+@media (min-width: 761px) { .focused-review .review-grid { align-items: stretch; } }

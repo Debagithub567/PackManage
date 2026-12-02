@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import type { ArtworkPage, Revision } from "../contracts.ts";
 import { numberRevisions, pageAnnotations, toRectangle } from "../artwork/annotations.ts";
-import { finalizationBlockers, reviewSummary } from "../workspace.ts";
+import { finalizationBlockers, preservationInstruction, reviewSummary } from "../workspace.ts";
 import { locationText, packageDependencies, packageRevisions, pageCoverage, revisionRows, sourceText, type PackageInput } from "./package-data.ts";
 
 const margin = 36;
@@ -85,15 +85,15 @@ export function createDesignerPdf(input: PackageInput, fontBase64: string): Blob
 
     newSection("DO NOT CHANGE", "Confirmed preservation instructions only.");
     const protectedRows = analysis.protectedElements.filter(p => p.status === "confirmed").map(p => [p.element, p.reason, locationText(p.location)]);
-    table(["Element", "Reason for preservation", "Artwork location"], protectedRows.length ? protectedRows : [["None confirmed", "No mandatory preservation instruction supplied.", "—"]]);
+    table(["Element", "Reason for preservation", "Artwork location"], [["All unaffected artwork", preservationInstruction, "All selected pages"], ...protectedRows]);
 
     newSection("Future Dependencies", "Authorized future actions — these are separate from blocking unresolved issues.");
     const dependencies = packageDependencies(analysis, mode).map(d => [d.id, d.description, d.revisionIds.join(", "), d.nextAction, sourceText(d.sources)]);
     table(["ID", "Dependency", "Related revisions", "Next action", "Source"], dependencies.length ? dependencies : [["—", "No future dependencies recorded", "—", "—", "—"]]);
 
     const outstanding: string[][] = [];
-    for (const q of analysis.clarifications.filter(q => q.resolution !== "resolved" || q.status !== "answered")) outstanding.push([q.id, q.blocking ? "BLOCKING question" : "Nonblocking question", `${q.question}\nWhy: ${q.reason}\nRelated: ${q.revisionIds.join(", ")}\nAnswer: ${q.answer || "Missing"}\n${q.status} / ${q.resolution}`]);
-    for (const c of analysis.conflicts.filter(c => !c.resolutionNote.trim())) outstanding.push([c.id, c.blocking ? "BLOCKING conflict" : "Nonblocking conflict", `${c.description}\nRelated: ${c.revisionIds.join(", ")}`]);
+    for (const q of analysis.clarifications.filter(q => (mode === "draft" || q.revisionIds.some(id => revisions.some(r => r.id === id))) && (q.resolution !== "resolved" || q.status !== "answered"))) outstanding.push([q.id, q.blocking ? "BLOCKING question" : "Nonblocking question", `${q.question}\nWhy: ${q.reason}\nRelated: ${q.revisionIds.join(", ")}\nAnswer: ${q.answer || "Missing"}\n${q.status} / ${q.resolution}`]);
+    for (const c of analysis.conflicts.filter(c => !c.resolutionNote.trim() && (mode === "draft" || c.revisionIds.some(id => revisions.some(r => r.id === id))))) outstanding.push([c.id, c.blocking ? "BLOCKING conflict" : "Nonblocking conflict", `${c.description}\nRelated: ${c.revisionIds.join(", ")}`]);
     if (mode === "draft") {
       for (const b of blockers) outstanding.push([b.entityId, "Review blocker", b.message]);
       for (const r of revisions) {

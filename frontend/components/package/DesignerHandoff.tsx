@@ -1,4 +1,5 @@
 "use client";
+import { preservationInstruction } from "../../../lib/workspace";
 import type { FrontendProps } from "../../../lib/frontend";
 import { packageDependencies, pageCoverage, revisionRows } from "../../../lib/export/package-data";
 import { downloadOriginalArtwork } from "../../../lib/export-service";
@@ -76,7 +77,7 @@ export function DesignerHandoff({ view, actions }: FrontendProps) {
               <p>No actionable revisions.</p>
             )}
           </div>
-          <h3>DO NOT CHANGE</h3>
+          <h3>DO NOT CHANGE</h3><p className="small">{preservationInstruction}</p>
           {analysis.protectedElements
             .filter((p) => p.status === "confirmed")
             .map((p) => (

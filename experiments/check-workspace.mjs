@@ -66,7 +66,7 @@ assert.equal(finalizationBlockers(analysis).length, 0);
 analysis.conflicts.push({ id: "C1", description: "Existing values disagree", revisionIds: ["R1"], blocking: true, resolutionNote: "" });
 analysis.protectedElements.push({ id: "P1", element: "Logo", reason: "Preserve", location: copy(revision.location), status: "pending" });
 assert(finalizationBlockers(analysis).some(b => b.entityId === "C1"));
-assert(finalizationBlockers(analysis).some(b => b.entityId === "P1"));
+assert(!finalizationBlockers(analysis).some(b => b.entityId === "P1"), "Protection confirmation is part of generation");
 analysis = initializeReview(analysis);
 assert.equal(analysis.revisions[0].status, "pending");
 assert.equal(analysis.revisions[0].location.status, "unverified");
@@ -79,3 +79,21 @@ for (const description of ["Not located", "Unknown", "Not located: weight. Confi
 }
 const textLocated = verifyLocation(initial, "R1", 1, "Front panel lower left, immediately below the product name.");
 assert.equal(textLocated.revisions[0].location.boundingBox, null);
+
+const { reviewIssue, generationAnalysis } = await import("../lib/workspace.ts");
+const pages = [{ pageNumber: 1 }];
+let simple = reviewIssue(initial, "R1", "approve", "", pages);
+assert.equal(simple.revisions[0].status, "accepted");
+assert.equal(simple.revisions[0].reviewNote, "");
+assert.equal(simple.revisions[0].location.status, "user_verified");
+const tricky = copy(initial);
+tricky.revisions.push({ ...copy(revision), id: "R2" });
+tricky.clarifications.push({ id: "Q", question: "What is the approved weight?", reason: "Missing", revisionIds: ["R1", "R2"], targets: [{ revisionId: "R1", field: "newValue" }, { revisionId: "R2", field: "newValue" }], blocking: true, answer: "", status: "unanswered", resolution: "open" });
+assert.throws(() => reviewIssue(tricky, "R1", "approve", "yup i know", pages), /specific replacement/);
+let reviewed = reviewIssue(tricky, "R1", "delete", "", pages);
+assert(finalizationBlockers(reviewed).some(b => b.entityId === "Q"), "Shared requirements remain until retained issues are reviewed");
+reviewed = reviewIssue(reviewed, "R2", "approve", "700 g", pages);
+assert.equal(reviewed.revisions[1].newValue, "700 g");
+assert.equal(reviewed.revisions[1].status, "accepted");
+assert.equal(reviewed.revisions[0].status, "rejected", "Applying a shared answer must not resurrect deleted issues");
+assert.equal(finalizationBlockers(generationAnalysis(reviewed)).length, 0);
