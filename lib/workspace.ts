@@ -1,5 +1,5 @@
 import { boxSchema } from "./contracts.ts";
-import type { Analysis, Blocker, Revision, RevisionEdit, ReviewSummary } from "./contracts.ts";
+import type { Analysis, AnalyzeRequest, Blocker, Revision, RevisionEdit, ReviewSummary } from "./contracts.ts";
 
 export function emailLines(email: string) {
   return email.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
@@ -129,11 +129,15 @@ export function updateQuestion(analysis: Analysis, id: string, action: "answer" 
 
 // Applying fresh AI results never carries over human approvals, even if an AI
 // response happens to contain accepted/verified statuses.
-export function initializeReview(analysis: Analysis): Analysis {
+export function initializeReview(analysis: Analysis, suppliedAnswers: AnalyzeRequest["answers"] = []): Analysis {
   return {
     ...analysis,
     revisions: analysis.revisions.map(r => ({ ...r, status: "pending", reviewNote: "", location: { ...r.location, status: "unverified" } })),
-    clarifications: analysis.clarifications.map(q => ({ ...q, answer: "", status: "unanswered", resolution: "open" })),
+    clarifications: analysis.clarifications.map(q => {
+      const answer = suppliedAnswers.find(a => a.id === q.id && a.question === q.question);
+      return answer ? { ...q, answer: answer.answer, status: "answered", resolution: "resolved" }
+        : { ...q, answer: "", status: "unanswered", resolution: "open" };
+    }),
     conflicts: analysis.conflicts.map(c => ({ ...c, resolutionNote: "" })),
     protectedElements: analysis.protectedElements.map(p => ({ ...p, status: "pending" })),
   };

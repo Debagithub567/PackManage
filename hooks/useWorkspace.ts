@@ -59,7 +59,7 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
         if (new TextEncoder().encode(JSON.stringify(request)).length > 4_000_000) throw new Error("Analysis request exceeds 4 MB. Select fewer or smaller pages.");
         const response = analyzeResponseSchema.parse(await services.analyze(request));
         if (!response.success) throw new Error(response.error.message);
-        const analysis = initializeReview(analysisSchema.parse(response.analysis));
+        const analysis = initializeReview(analysisSchema.parse(response.analysis), request.answers);
         if (ticket === pendingInput.current) setState(current => ({ ...current, analysis, screen: "review",
           isAnalyzing: false, finalized: false, selectedRevisionId: null }));
       } catch (error) {
