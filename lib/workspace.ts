@@ -110,16 +110,22 @@ export function updateQuestion(analysis: Analysis, id: string, action: "answer" 
   if (action !== "defer" && !value) throw new Error("Supply a clarification answer.");
   if (action === "apply" && !question.targets.length) throw new Error("This answer needs manual review or reanalysis.");
   for (const target of question.targets) findRevision(analysis, target.revisionId);
+  if (action === "resolve" && question.targets.some(target => findRevision(analysis, target.revisionId)[target.field] !== value)) {
+    throw new Error("Apply the recorded answer to its targets and review the effect before resolving.");
+  }
   const affected = new Set([...question.revisionIds, ...question.targets.map(t => t.revisionId)]);
   return {
     ...analysis,
     clarifications: analysis.clarifications.map(q => q.id !== id ? q : {
       ...q, answer: value, status: action === "defer" ? "deferred" : "answered",
-      resolution: action === "apply" || action === "resolve" ? "resolved" : "open",
+      resolution: action === "resolve" ? "resolved" : "open",
     }),
     revisions: analysis.revisions.map(revision => {
       if (!affected.has(revision.id)) return revision;
       let updated = { ...revision, status: "pending" as const };
+      if (action === "answer" && value !== question.answer) {
+        updated = { ...updated, sources: revision.sources.filter(s => !(s.type === "answer" && s.referenceId === id)) };
+      }
       if (action === "apply") {
         for (const target of question.targets.filter(t => t.revisionId === revision.id)) updated = { ...updated, [target.field]: value };
         updated = { ...updated, sources: [...revision.sources.filter(s => !(s.type === "answer" && s.referenceId === id)),
@@ -138,7 +144,7 @@ export function initializeReview(analysis: Analysis, suppliedAnswers: AnalyzeReq
     revisions: analysis.revisions.map(r => ({ ...r, status: "pending", reviewNote: "", location: { ...r.location, status: "unverified" } })),
     clarifications: analysis.clarifications.map(q => {
       const answer = suppliedAnswers.find(a => a.id === q.id && a.question === q.question);
-      return answer ? { ...q, answer: answer.answer, status: "answered", resolution: "resolved" }
+      return answer ? { ...q, answer: answer.answer, status: "answered", resolution: "open" }
         : { ...q, answer: "", status: "unanswered", resolution: "open" };
     }),
     conflicts: analysis.conflicts.map(c => ({ ...c, resolutionNote: "" })),

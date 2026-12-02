@@ -4,6 +4,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { useState } from "react";
 import { ArtworkViewer } from "../components/artwork/ArtworkViewer";
 import { RevisionList } from "../components/artwork/RevisionList";
+import { ClarificationPanel } from "../components/review/ClarificationPanel";
+import { ConflictPanel } from "../components/review/ConflictPanel";
 import { RevisionReview } from "../components/review/RevisionReview";
 import { EvidencePanel } from "../components/review/EvidencePanel";
 import { LocationReview } from "../components/artwork/LocationReview";
@@ -69,7 +71,7 @@ export default function FeasibilityPage() {
       </>}
     </>}
     <p><label>Change request<br /><textarea aria-label="Change request" rows={5} cols={90} style={{ maxWidth: "100%", boxSizing: "border-box" }} value={view.email} disabled={busy} onChange={e => actions.setEmail(e.target.value)} /></label></p>
-    <button disabled={busy || !artwork || !view.email.trim()} onClick={() => void actions.analyze()}>Analyze with Gemini</button>{" "}
+    <button disabled={busy || !artwork || !view.email.trim()} onClick={() => void actions.analyze()}>{view.analysis ? "Reanalyze and reset review" : "Analyze with Gemini"}</button>{" "}
     <button disabled={busy || !view.analysis} onClick={() => void actions.exportPackage("draft")}>Export test draft PDF</button>
     {busy && <p role="status">Processing…</p>}
     {view.error && <p role="alert">{view.error}</p>}
@@ -93,6 +95,10 @@ export default function FeasibilityPage() {
         </>}
       </div>
     </div>}
+    {view.analysis && <>
+      <ClarificationPanel clarifications={view.analysis.clarifications} actions={actions} disabled={busy} />
+      <ConflictPanel conflicts={view.analysis.conflicts} onResolve={actions.resolveConflict} onSelectRevision={actions.selectRevision} disabled={busy} />
+    </>}
     {view.analysis && <pre data-testid="proposal" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(view.analysis, null, 2)}</pre>}
   </main>;
 }

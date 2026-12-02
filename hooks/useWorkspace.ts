@@ -53,7 +53,7 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
         const request = analyzeRequestSchema.parse({
           email: state.email, totalPages: state.artwork.totalPages,
           pages: state.artwork.pages.map(({ previewUrl: _preview, ...page }) => page),
-          answers: state.analysis?.clarifications.filter(q => q.status === "answered" && q.answer.trim())
+          answers: state.analysis?.clarifications.filter(q => q.answer.trim())
             .map(q => ({ id: q.id, questionId: q.id, question: q.question, answer: q.answer })) ?? [],
         });
         if (new TextEncoder().encode(JSON.stringify(request)).length > 4_000_000) throw new Error("Analysis request exceeds 4 MB. Select fewer or smaller pages.");
