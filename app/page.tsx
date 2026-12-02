@@ -1,6 +1,10 @@
 "use client";
 
 import { useWorkspace } from "../hooks/useWorkspace";
+import { useState } from "react";
+import { ArtworkViewer } from "../components/artwork/ArtworkViewer";
+import { RevisionList } from "../components/artwork/RevisionList";
+import { numberRevisions } from "../lib/artwork/annotations";
 import { analyze } from "../lib/analysis-service";
 import { prepareArtwork } from "../lib/artwork-service";
 import { createDraftPdf } from "../lib/feasibility/export";
@@ -33,6 +37,10 @@ export default function FeasibilityPage() {
   const artwork = view.artwork;
   const page = artwork?.pages.find(p => p.pageNumber === view.selectedPageNumber);
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
+  const [filter, setFilter] = useState("all");
+  const revisions = view.analysis?.revisions ?? [];
+  const markerNumbers = numberRevisions(revisions);
+  const visibleRevisions = revisions.filter(r => filter === "all" || r.kind === filter);
   return <main style={{ fontFamily: "sans-serif", maxWidth: 1100, margin: "2rem auto", padding: "1rem" }}>
     <h1>PackManage — AI engine test</h1>
     <p>Temporary interface. All proposals and locations require human review.</p>
@@ -59,18 +67,18 @@ export default function FeasibilityPage() {
     {busy && <p role="status">Processing…</p>}
     {view.error && <p role="alert">{view.error}</p>}
     <p data-testid="workspace-state">Workspace: {view.screen}; proposals: {view.analysis?.revisions.length ?? 0}; approved: {view.summary?.approved ?? 0}</p>
-    {page && <div style={{ position: "relative", width: "100%" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img alt="Original selected artwork page" src={page.previewUrl} style={{ width: "100%", display: "block" }} />
-      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-        {view.analysis?.revisions.filter(r => r.location.pageNumber === page.pageNumber).map(r => {
-          const box = r.location.boundingBox;
-          return box && <g key={r.id}>
-            <rect x={box[1]} y={box[0]} width={box[3] - box[1]} height={box[2] - box[0]} fill="none" stroke="red" strokeWidth={2} />
-            <text x={box[1]} y={Math.max(14, box[0] - 3)} fill="red" fontSize={14}>{r.id}</text>
-          </g>;
-        })}
-      </svg>
+    {artwork && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 16 }}>
+      <ArtworkViewer artwork={artwork} revisions={visibleRevisions} markerNumbers={markerNumbers}
+        selectedPageNumber={view.selectedPageNumber} selectedRevisionId={view.selectedRevisionId}
+        showAnnotations={view.showAnnotations} onSelectRevision={actions.selectRevision}
+        onSelectPage={actions.selectPage} onToggleAnnotations={actions.toggleAnnotations} disabled={busy} />
+      <div>
+        <label>Revision filter <select aria-label="Revision filter" value={filter} onChange={e => setFilter(e.target.value)}>
+          <option value="all">All</option><option value="direct">Direct</option><option value="indirect">Indirect</option>
+        </select></label>
+        <RevisionList revisions={visibleRevisions} markerNumbers={markerNumbers} selectedRevisionId={view.selectedRevisionId}
+          onSelectRevision={actions.selectRevision} disabled={busy} />
+      </div>
     </div>}
     {view.analysis && <pre data-testid="proposal" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(view.analysis, null, 2)}</pre>}
   </main>;

@@ -69,7 +69,8 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
     selectRevision(id) {
       setState(current => {
         const revision = current.analysis?.revisions.find(r => r.id === id);
-        return revision ? { ...current, selectedRevisionId: id, selectedPageNumber: revision.location.pageNumber ?? current.selectedPageNumber } : current;
+        const availablePage = current.artwork?.pages.some(p => p.pageNumber === revision?.location.pageNumber);
+        return revision ? { ...current, selectedRevisionId: id, selectedPageNumber: availablePage ? revision.location.pageNumber! : current.selectedPageNumber } : current;
       });
     },
     selectPage(pageNumber) {
