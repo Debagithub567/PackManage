@@ -1,6 +1,6 @@
 # S1 feasibility results — 2 December 2026
 
-Status: PDF/browser feasibility verified; live AI gates blocked by missing credentials.
+Status: essential S1 gates passed on a synthetic packaging fixture; production and real commercial artwork remain untested.
 
 ## Implemented
 
@@ -22,7 +22,7 @@ application-wide contracts and review workflow remain S2/S5 work.
 - Chromium browser: PDF rendered; text included the real fixture's `480 g`.
 - Selecting page 2 and returning to page 1: passed.
 - Browser draft PDF download, PDF signature, reopening, draft label, and second
-  brief page rendering: passed. The brief table had no AI rows because AI is blocked.
+  brief page rendering: passed, including rows from real Gemini analysis.
 - JPEG and PNG upload: passed.
 - Input PDF checksum remained unchanged: passed.
 - Browser page errors: none in the successful run.
@@ -32,18 +32,40 @@ One installed-library mismatch was found and fixed: PDF.js cleanup uses the
 loading task's `destroy()` method. The worker is copied from the exact installed
 package by `postinstall`, avoiding CDN/version mismatches.
 
-## Unverified gates
+## Live AI results
 
-No `GEMINI_API_KEY` was present in the environment or `.env.local` during the run.
-Therefore model access/free quota, real multimodal structured analysis, direct and
-indirect semantic correctness, text/graphic bounding-box usability, and AI-backed
-annotated export remain unverified. The model is a documentation-backed candidate,
-not an experimentally confirmed selection.
+- `gemini-3.5-flash-lite`: successful multimodal structured response in 2,806 ms.
+- Six proposals: weight, flavour text, fruit graphic, marketing claim, ingredient
+  list, and nutrition verification. Five text boxes and one graphic box.
+- Visual inspection confirmed boxes identify the intended text and peach graphic.
+- Ingredient and nutrition replacements remained null; targeted questions asked
+  for authorized values instead of inventing nutritional numbers.
+- ORCHARD brand protection was returned.
+- The exported draft containing AI rows reopened successfully in the browser.
+- Live evidence is local in ignored `artifacts/s1/live-analysis.json`,
+  `live-annotations.png`, `results.json`, and `PackManage_S1_Draft.pdf`.
 
-After configuring `.env.local`, rerun the experiment and inspect the generated
-`live-analysis.json` and `live-annotations.png`. Confirm the weight update, peach
-graphic impact, missing nutrition clarification, and brand protection. A non-null
-box alone does not prove useful localization.
+The original `gemini-3.8-flash` returned provider 503 overload. An older
+`gemini-2.5-flash` attempt returned 404 for new users. Google recommended
+Flash-Lite; its Standard free tier is listed at
+https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite.
+The local model setting and example were changed to the successful model.
+No billing configuration or paid fallback was enabled. The API key does not
+independently disclose the project's billing tier; account billing was not audited.
 
-No production deployment, paid service, final visual frontend, approval workflow,
-or S2 implementation was performed. Original engineering documents are unchanged.
+The constrained-decoding schema initially exceeded the provider state budget.
+Removing array cardinality constraints from the provider schema fixed this;
+local Zod validation still enforces response sizes and four-coordinate boxes.
+
+## Practical limits
+
+This was a real API call on synthetic uploaded artwork, not validation on a
+supplied commercial packaging file. One successful fixture does not establish
+accuracy for dense or scanned artwork. The model still inferred marketing copy
+and occasionally labeled downstream changes as direct. All results remain
+unapproved proposals requiring human review; prompt instructions alone do not
+guarantee factual correctness. A second distinct email/dynamic-output test is
+still part of later end-to-end verification, not a claimed S1 result.
+
+No production deployment, paid service, final visual frontend, or full review
+workflow was performed. Original engineering documents are unchanged.

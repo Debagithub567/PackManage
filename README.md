@@ -21,7 +21,8 @@ Get a free Gemini Developer API key from https://aistudio.google.com/api-keys.
 Select a project using the free tier; do not enable Cloud Billing or upgrade the
 project. Put the key only in `.env.local` as `GEMINI_API_KEY=...`. The optional
 `GEMINI_MODEL` chooses the model; the initial documentation-backed candidate is
-`gemini-3.8-flash`. Actual access and quota must be confirmed with a live request.
+`gemini-3.5-flash-lite`, verified by the S1 live request. Quota and availability
+can still change.
 Never paste the key into chat, commit it, or prefix it with `NEXT_PUBLIC_`.
 
 Use public or synthetic artwork and requests: the submitted page and email are

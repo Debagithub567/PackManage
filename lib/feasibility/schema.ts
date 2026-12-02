@@ -25,6 +25,13 @@ export type Proposal = z.infer<typeof proposalSchema>;
 export type Revision = Proposal["revisions"][number];
 export type Box = [number, number, number, number];
 
+// Keep cardinality limits in local validation: nested array bounds can exceed
+// Gemini's constrained-decoding state budget even for this small response.
+export function providerJsonSchema() {
+  return JSON.parse(JSON.stringify(z.toJSONSchema(proposalSchema), (key, value) =>
+    ["$schema", "minItems", "maxItems"].includes(key) ? undefined : value));
+}
+
 export const inputSchema = z.object({
   email: z.string().trim().min(1).max(12000),
   image: z.object({

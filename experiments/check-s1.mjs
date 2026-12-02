@@ -66,6 +66,15 @@ try {
   if (response.ok()) {
     await page.getByTestId("proposal").waitFor();
     await writeFile(path.join(output, "live-analysis.json"), JSON.stringify(body, null, 2));
+    if (!body.proposal.revisions.some(r => r.elementType === "text" && r.boundingBox)) throw new Error("No textual location returned");
+    if (!body.proposal.revisions.some(r => r.elementType === "graphic" && r.boundingBox)) throw new Error("No graphical location returned");
+    if (!body.proposal.revisions.some(r => r.kind === "indirect")) throw new Error("No indirect change returned");
+    if (!body.proposal.questions.length) throw new Error("Missing-information questions were not returned");
+    const nutrition = body.proposal.revisions.filter(r => /nutrit|energy/i.test(r.element));
+    if (nutrition.some(r => r.newValue !== null)) throw new Error("AI supplied unauthorized nutrition replacement");
+    results.checks.structuredMultimodalAnalysis = "passed";
+    results.checks.textAndGraphicBoxesReturned = "passed; visual inspection required";
+    results.checks.missingInformation = "passed; nutrition not fabricated";
     results.ai = {
       status: "response_received_needs_semantic_and_location_review",
       model: body.model,
