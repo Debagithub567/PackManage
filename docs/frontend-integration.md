@@ -11,10 +11,10 @@ clarification application, approval checks, and PDF export. Keep local state onl
 for unsaved form drafts, open dialogs, zoom, and filters. Never duplicate the
 canonical revision array or call Gemini from the browser.
 
-S2 provides contracts and headless state/review logic. The existing test page and
-`/api/analyze` are still the S1 experiment (`email + image` → `proposal`). S3 must
-connect the engine to the finalized API below. Do not implement a second backend
-in the visual frontend or assume the experimental endpoint already speaks this contract.
+S3 implements `/api/analyze` using the finalized contract below. Use `analyze`
+from `lib/analysis-service.ts` for `WorkspaceServices.analyze`, and `prepareArtwork`
+from `lib/artwork-service.ts` for browser preprocessing. The temporary page already
+uses these services through `useWorkspace`. Do not implement a second backend.
 
 ## Screens and controlled components
 
@@ -34,8 +34,9 @@ in the visual frontend or assume the experimental endpoint already speaks this c
 
 Three screens may be states of one page. Use the exported `WorkspaceView`,
 `WorkspaceActions`, and `FrontendProps` from `lib/frontend.ts` as the root props.
-The headless `useWorkspace(services)` controller supplies them; S3/S6 provide the
-processing, analysis, and export services, and S7 connects the supplied components.
+The headless `useWorkspace(services)` controller supplies them. Processing and
+analysis services are available; S6 provides final package export and S7 connects
+the supplied visual components. The current draft exporter remains a test adapter.
 
 ## API
 

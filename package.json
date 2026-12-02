@@ -9,7 +9,8 @@
     "check": "tsc --noEmit",
     "check:s1": "node experiments/check-s1.mjs",
     "postinstall": "node experiments/prepare-worker.mjs",
-    "check:s2": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-contracts.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-workspace.mjs"
+    "check:s2": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-contracts.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-workspace.mjs",
+    "check:s3": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-analysis.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-s3.mjs"
   },
   "dependencies": {
     "@google/genai": "3.6.1",

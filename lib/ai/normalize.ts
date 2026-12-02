@@ -62,7 +62,7 @@ export function normalizeAnalysis(value: unknown, request: AnalyzeRequest): Anal
     }
     // Enforce supplied replacement copy for sensitive declarations and claims.
     // This validates values, not a sample-specific change-detection rule engine.
-    const sensitive = /nutrit|ingredient|allergen|barcode|regulat|legal|marketing|claim|tagline/i.test(revision.element);
+    const sensitive = /nutrit|ingredient|allergen|barcode|regulat|legal|marketing|claim|tagline|callout|badge|slogan/i.test(revision.element);
     const supplied = revision.newValue && revision.sources.some(source => {
       const original = (source.type === "email" ? lines : answers).get(source.referenceId);
       return original?.toLocaleLowerCase().includes(revision.newValue!.toLocaleLowerCase());
@@ -84,7 +84,8 @@ export function normalizeAnalysis(value: unknown, request: AnalyzeRequest): Anal
       revision.clarificationIds.push(id);
     }
   }
-  const conflicts = proposal.conflicts.map(conflict => { assertRevisions(conflict.revisionIds); return { ...conflict, resolutionNote: "" }; });
+  // For this MVP every detected contradiction needs an explicit human resolution.
+  const conflicts = proposal.conflicts.map(conflict => { assertRevisions(conflict.revisionIds); return { ...conflict, blocking: true, resolutionNote: "" }; });
   const dependencies = proposal.dependencies.map(dependency => {
     assertRevisions(dependency.revisionIds); validateSources(dependency.sources); return dependency;
   });

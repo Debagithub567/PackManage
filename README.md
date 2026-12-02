@@ -1,8 +1,8 @@
 # PackManage
 
-S1 feasibility is verified on synthetic artwork. S2 provides shared contracts,
-headless workspace state, and basic review rules. S3–S9 and the final frontend
-are not implemented; the running page remains the S1 experiment.
+S1–S3 provide verified Gemini analysis, shared contracts, browser artwork
+processing, headless workspace state, and basic review rules. The running page is
+a temporary engine test interface. S4–S9 and the final visual frontend remain.
 
 ## Run locally
 
@@ -15,8 +15,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. Upload a PDF/PNG/JPEG, select one page,
-paste a change request, and analyze. All AI results are unapproved proposals.
+Open http://127.0.0.1:3000. Upload a PDF/PNG/JPEG, select a page (or load all pages
+when there are at most four), paste a change request, and analyze. All AI results
+are unapproved proposals with unverified locations.
 The export button generates a feasibility draft, not a finalized designer brief.
 
 Get a free Gemini Developer API key from https://aistudio.google.com/api-keys.
@@ -31,7 +32,7 @@ Use public or synthetic artwork and requests: the submitted page and email are
 processed by Google. The original upload remains in browser memory. No database,
 paid fallback, authentication, persistence, or deployment is included.
 
-## S1 checks
+## Functional checks
 
 ```sh
 npm run check
@@ -40,6 +41,8 @@ npm run build
 npm run check:s1
 # Pure S2 contract and review checks (no API key or network needed):
 npm run check:s2
+# S3 normalization checks and three real AI browser requests:
+npm run check:s3
 ```
 
 The browser experiment uses an existing cached Chromium on this Mac. On another
@@ -58,8 +61,9 @@ The headless [useWorkspace](hooks/useWorkspace.ts) controller owns input state,
 linked selection, review actions, finalization, and recovery. It receives processing,
 analysis, and export services so the visual components stay independent.
 
-S2 checks exercise approval blockers, explicit human decisions, targeted answers,
-location verification, rejected-instruction notes, authorized removals, and fresh
-analysis reset. The finalized API contract is defined, but its Gemini adapter is
-S3 work; the current `/api/analyze` still uses the S1 `email + image` request.
-No full review UI or finalized export package is claimed yet.
+S2 checks exercise approval blockers and review rules. S3 implements the finalized
+request/response contract, validates sources and links, handles unknown replacements,
+and retains supplied answer evidence. `lib/analysis-service.ts` is the real browser
+analysis service for `useWorkspace`; `lib/artwork-service.ts` adapts S1 preprocessing.
+No full review UI or finalized export package is claimed yet. See
+[S3 results](experiments/S3-results.md) for measured results and limits.

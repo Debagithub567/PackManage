@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { jsPDF } from "jspdf";
+import { createArtworkFixture } from "./fixture.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -9,25 +9,7 @@ const baseUrl = process.env.S1_BASE_URL || "http://127.0.0.1:3000";
 const output = path.resolve("artifacts/s1");
 await mkdir(output, { recursive: true });
 
-// Synthetic input artwork only. No canned AI results or coordinates are supplied.
-const fixture = new jsPDF({ unit: "pt", format: [600, 800] });
-fixture.setFillColor(248, 245, 236); fixture.rect(0, 0, 600, 800, "F");
-fixture.setFontSize(38); fixture.text("ORCHARD", 65, 95);
-fixture.setFontSize(28); fixture.text("Peach oat snack", 65, 150);
-fixture.setFontSize(18); fixture.text("Made with honey", 65, 195);
-fixture.setFillColor(246, 157, 85); fixture.circle(280, 340, 88, "F");
-fixture.setFillColor(244, 137, 85); fixture.circle(345, 340, 88, "F");
-fixture.setDrawColor(184, 88, 45); fixture.setLineWidth(3); fixture.line(310, 265, 310, 405);
-fixture.setFillColor(53, 124, 62); fixture.ellipse(340, 235, 44, 14, "F");
-fixture.setFontSize(20); fixture.text("Ingredients: oats, peach, honey, oil.", 65, 510);
-fixture.setFontSize(16); fixture.text("Nutrition per 100 g: energy 400 kcal", 65, 555);
-fixture.setFontSize(30); fixture.text("480 g", 65, 680);
-fixture.setFontSize(12); fixture.text("SYNTHETIC TEST ARTWORK - NOT A REAL PRODUCT", 65, 750);
-fixture.addPage([600, 800]);
-fixture.setFontSize(26); fixture.text("Back panel", 65, 100);
-fixture.setFontSize(18); fixture.text("Peach and honey oat snack. Net weight 480 g.", 65, 170);
-const fixturePath = path.join(output, "synthetic-artwork.pdf");
-await writeFile(fixturePath, Buffer.from(fixture.output("arraybuffer")));
+const fixturePath = await createArtworkFixture(output);
 const originalHash = createHash("sha256").update(await readFile(fixturePath)).digest("hex");
 
 const cache = path.join(homedir(), "Library/Caches/ms-playwright");
@@ -62,10 +44,15 @@ try {
   const responsePromise = page.waitForResponse(r => r.url().endsWith("/api/analyze") && r.request().method() === "POST", { timeout: 90000 });
   await page.getByRole("button", { name: "Analyze with Gemini" }).click();
   const response = await responsePromise;
-  const body = await response.json();
+  const data = await response.json();
+  // Adapt the stable S2 response for the historical S1 rendering/export checks.
+  const body = data.success ? { model: data.model, elapsedMs: data.elapsedMs, proposal: {
+    revisions: data.analysis.revisions.map(r => ({ ...r, boundingBox: r.location.boundingBox })),
+    questions: data.analysis.clarifications.map(q => q.question),
+  } } : { error: data.error?.message };
   if (response.ok()) {
     await page.getByTestId("proposal").waitFor();
-    await writeFile(path.join(output, "live-analysis.json"), JSON.stringify(body, null, 2));
+    await writeFile(path.join(output, "live-analysis.json"), JSON.stringify(data, null, 2));
     if (!body.proposal.revisions.some(r => r.elementType === "text" && r.boundingBox)) throw new Error("No textual location returned");
     if (!body.proposal.revisions.some(r => r.elementType === "graphic" && r.boundingBox)) throw new Error("No graphical location returned");
     if (!body.proposal.revisions.some(r => r.kind === "indirect")) throw new Error("No indirect change returned");
