@@ -1,0 +1,31 @@
+{
+  "name": "packmanage",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "check": "tsc --noEmit",
+    "check:s1": "node experiments/check-s1.mjs",
+    "postinstall": "node experiments/prepare-worker.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "3.6.1",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
+    "next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.65.2",
+    "typescript": "7.0.2"
+  }
+}
