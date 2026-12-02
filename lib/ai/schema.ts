@@ -7,6 +7,8 @@ const proposedLocation = locationSchema.omit({ status: true }).extend({ bounding
 export const proposalSchema = analysisSchema.extend({
   revisions: z.array(revisionSchema.omit({ status: true, reviewNote: true }).extend({
     location: proposedLocation,
+    artworkMatch: z.enum(["located", "not_found", "uncertain"]).describe("Whether this exact requested element was observed. Similar wording is not a match. Use not_found/uncertain rather than substituting another claim."),
+    requestedCurrentValue: z.string().nullable().describe("Exact existing text the email explicitly asks to replace/remove, or null if not specified. Copy it from the cited source, never infer it from similar artwork wording."),
     kind: revisionSchema.shape.kind.describe("direct: email explicitly instructs this artwork element change; indirect: element discovered from an upstream product change, such as an illustration implied by flavour. Classify each element separately."),
   })).max(100),
   clarifications: z.array(clarificationSchema.omit({ answer: true, status: true, resolution: true })).max(50),

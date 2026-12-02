@@ -473,3 +473,18 @@ Use `npm run check:core` for the existing pure contract/review/normalization/exp
 checks and `npm run check:s7 -- --live` for the current browser flow. Earlier browser
 commands now target the S7 smoke because their original selectors belonged to the
 retired feasibility page. See `experiments/S7-results.md` for measured results.
+
+### Final acceptance interaction corrections
+
+The Questions UI now composes `answerQuestion` and `applyAnswer` into Submit
+answer, with Answer later calling `deferQuestion`. After submission it shows
+canonical affected values/instructions and a separate Confirm answer & resolve
+action. This never approves revisions. Questions without targets explicitly
+require manual review. Common acknowledgement-only responses are rejected for
+specific-value questions by the existing review engine.
+
+Review actions are labelled Preview draft and Approve & generate brief; blocker
+links lead with human-readable descriptions and keep stable IDs secondarily.
+Provider-only artwork-match fields are normalized away before the canonical
+analysis reaches the controller. See `experiments/acceptance-fixes-results.md`
+for the weight/missing-claim regressions and live verification.

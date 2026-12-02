@@ -29,8 +29,42 @@ export function normalizeAnalysis(value: unknown, request: AnalyzeRequest): Anal
     if (location.boundingBox && !box?.success) proposal.warnings.push("An invalid box was omitted; manual location verification is required.");
     return { ...location, boundingBox: box?.success ? box.data : null, status: "unverified" as const };
   };
-  const revisions = proposal.revisions.map(revision => {
+  const missingElements = new Set<string>();
+  const suppliedWeights = new Set<string>();
+  const comparable = (value: string) => value.normalize("NFKC").toLowerCase().replace(/(\d)\s+(kg|mg|g|ml|l)\b/g, "$1$2");
+  const revisions = proposal.revisions.map(({ artworkMatch, requestedCurrentValue, ...revision }) => {
     validateSources(revision.sources);
+    const originals = revision.sources.map(source => (source.type === "email" ? lines : answers).get(source.referenceId)!);
+    // Only an explicitly named, source-supported old claim can contradict a match.
+    // Numeric baseline discrepancies remain conflicts rather than missing elements.
+    const namedClaimMismatch = /claim|tagline|callout|badge|slogan/i.test(revision.element)
+      && requestedCurrentValue && originals.some(text => text.includes(requestedCurrentValue))
+      && revision.currentValue && comparable(requestedCurrentValue) !== comparable(revision.currentValue)
+      && !/\bweight\b/i.test(revision.element);
+    if (artworkMatch !== "located" || namedClaimMismatch) {
+      if (revision.operation !== "add") missingElements.add(revision.id);
+      revision.currentValue = null;
+      revision.location = { pageNumber: null, boundingBox: null,
+        description: `Not located: ${requestedCurrentValue || revision.element}. Confirm the intended element and its artwork location.` };
+      revision.evidence = "The requested element was not reliably located in the selected artwork; similar wording is not a confirmed match.";
+    }
+    // Recover only an unambiguous, explicitly stated net pack weight, never
+    // nutrition numbers or general marketing copy. Preserve the source spelling.
+    if (/\bweight\b|net quantity|pack size/i.test(revision.element) && !/nutrit|ingredient|allergen/i.test(revision.element) && revision.operation === "replace") {
+      const weights = originals.flatMap(text => {
+        if (/\b(?:or|versus|vs)\s+(?:to\s+)?\d+(?:[.,]\d+)?\s*(?:kg|mg|g)\b/i.test(text)) return [];
+        return [...text.matchAll(/\bto\s+(\d+(?:[.,]\d+)?\s*(?:kg|mg|g))\b/gi)]
+          .filter(match => /\b(?:pack|net\s+(?:weight|quantity)|weight)\b/i.test(text.slice(Math.max(0, match.index! - 80), match.index)))
+          .map(match => match[1]);
+      });
+      if (new Set(weights.map(comparable)).size === 1) {
+        revision.newValue = weights[0];
+        suppliedWeights.add(revision.id);
+        if (!revision.instruction.trim() || /obtain|await|authorized replacement|approved replacement/i.test(revision.instruction)) {
+          revision.instruction = `Replace ${revision.element} with ${revision.newValue}.`;
+        }
+      }
+    }
     return { ...revision, location: normalizeLocation(revision.location), status: "pending" as const, reviewNote: "" };
   });
   const revisionIds = new Set(revisions.map(r => r.id));
@@ -44,14 +78,19 @@ export function normalizeAnalysis(value: unknown, request: AnalyzeRequest): Anal
     while (usedQuestionIds.has(id)) id += "-new";
     usedQuestionIds.add(id); questionIds.set(question.id, id);
   }
-  const clarifications: Analysis["clarifications"] = proposal.clarifications.map(question => {
+  const redundantQuestions = new Set(proposal.clarifications.filter(q =>
+    q.targets.length > 0 && q.targets.every(t => t.field === "newValue" && suppliedWeights.has(t.revisionId))
+    && q.revisionIds.every(id => suppliedWeights.has(id))
+    && !/where|locat|conflict|discrepan|current|existing/i.test(q.question)
+  ).map(q => q.id));
+  const clarifications: Analysis["clarifications"] = proposal.clarifications.filter(q => !redundantQuestions.has(q.id)).map(question => {
     assertRevisions([...question.revisionIds, ...question.targets.map(t => t.revisionId)]);
     return { ...question, id: questionIds.get(question.id)!,
       revisionIds: [...new Set([...question.revisionIds, ...question.targets.map(t => t.revisionId)])],
       answer: "", status: "unanswered", resolution: "open" };
   });
   for (const revision of revisions) {
-    revision.clarificationIds = revision.clarificationIds.map(id => {
+    revision.clarificationIds = revision.clarificationIds.filter(id => !redundantQuestions.has(id)).map(id => {
       const mapped = questionIds.get(id);
       if (!mapped) throw new InvalidAnalysisError("AI linked an unknown clarification.");
       return mapped;
@@ -65,12 +104,26 @@ export function normalizeAnalysis(value: unknown, request: AnalyzeRequest): Anal
     const sensitive = /nutrit|ingredient|allergen|barcode|regulat|legal|marketing|claim|tagline|callout|badge|slogan/i.test(revision.element);
     const supplied = revision.newValue && revision.sources.some(source => {
       const original = (source.type === "email" ? lines : answers).get(source.referenceId);
-      return original?.toLocaleLowerCase().includes(revision.newValue!.toLocaleLowerCase());
+      return original && comparable(original).includes(comparable(revision.newValue!));
     });
     if (sensitive && revision.newValue && !supplied) {
       revision.newValue = null;
       revision.instruction = `Obtain the authorized replacement for ${revision.element} before making this change.`;
       proposal.warnings.push(`${revision.id}: unsupported replacement removed; approved information is required.`);
+    }
+    if (missingElements.has(revision.id)) {
+      revision.instruction = `Confirm the exact requested element and its location before making this change: ${revision.operation} ${revision.element}${revision.newValue ? `; proposed replacement: ${revision.newValue}` : ""}. Do not change similar wording without confirmation.`;
+    }
+    if (missingElements.has(revision.id) && !clarifications.some(q => q.blocking && q.revisionIds.includes(revision.id)
+      && /locat|where|which.*(?:element|claim)|not found/i.test(`${q.question} ${q.reason}`))) {
+      let id = `Q-location-${revision.id}`;
+      while (usedQuestionIds.has(id)) id += "-new";
+      usedQuestionIds.add(id);
+      clarifications.push({ id, question: `Where is ${revision.element}, or which exact artwork element did you intend?`,
+        reason: "The requested element was not located. Similar wording must not be substituted without your confirmation.",
+        revisionIds: [revision.id], targets: [], blocking: true,
+        answer: "", status: "unanswered", resolution: "open" });
+      revision.clarificationIds.push(id);
     }
     if (["replace", "add"].includes(revision.operation) && !revision.newValue?.trim() &&
         !clarifications.some(q => q.blocking && q.revisionIds.includes(revision.id))) {
