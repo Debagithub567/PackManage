@@ -11,7 +11,7 @@ export interface ClarificationPanelProps {
 }
 function Question({ question: q, actions, disabled }: { question: Clarification; actions: ClarificationPanelProps["actions"]; disabled?: boolean }) {
   const [answer, setAnswer] = useState(q.answer);
-  return <article data-question-id={q.id} style={{ border: "1px solid #9ca3af", padding: 12, marginBottom: 8 }}>
+  return <article id={`review-${q.id}`} data-question-id={q.id} style={{ border: "1px solid #9ca3af", padding: 12, marginBottom: 8 }}>
     <h3>{q.id}: {q.question}</h3><p>{q.reason}</p>
     <p>{q.blocking ? "Blocking" : "Nonblocking"} · {q.status} · {q.resolution}</p>
     <p>Related revisions: {q.revisionIds.map(id => <button key={id} disabled={disabled} onClick={() => actions.selectRevision(id)}>{id}</button>)}</p>

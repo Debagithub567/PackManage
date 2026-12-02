@@ -92,7 +92,6 @@ try {
   await page.getByRole("button", { name: "Confirm box location" }).click();
   assert.equal((await stateRevision(weight.id)).location.status, "user_verified");
   assert.equal(await annotation(weight.id).locator("[data-annotation-box]").getAttribute("stroke-dasharray"), null);
-  await page.getByText("Existing review actions (test controls)", { exact: true }).click();
   await page.getByRole("button", { name: "Accept selected proposal" }).click();
   assert.equal((await stateRevision(weight.id)).status, "accepted");
   assert.equal(Number(await annotation(weight.id).getAttribute("data-marker-number")), numbers[weight.id]);

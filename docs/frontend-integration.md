@@ -1,6 +1,6 @@
 # PackManage frontend integration contract
 
-S2 contracts with S3 services and S4 annotation components; final visual design remains separate.
+S2 contracts with S3 services and S4–S5 annotation/review components; final visual design remains separate.
 Canonical types and runtime schemas: [`lib/contracts.ts`](../lib/contracts.ts).
 
 ## Responsibility boundary
@@ -35,7 +35,7 @@ uses these services through `useWorkspace`. Do not implement a second backend.
 Three screens may be states of one page. Use the exported `WorkspaceView`,
 `WorkspaceActions`, and `FrontendProps` from `lib/frontend.ts` as the root props.
 The headless `useWorkspace(services)` controller supplies them. Processing and
-analysis services are available; S6 provides final package export and S7 connects
+analysis services and reusable review controls are available; S6 provides final package export and S7 connects
 the supplied visual components. The current draft exporter remains a test adapter.
 
 ## API
@@ -186,7 +186,7 @@ export function ReviewWorkspace({ view, actions }: FrontendProps) {
 ```
 
 `app/page.tsx` demonstrates this wiring with the real processing and analysis
-services. Its temporary review buttons only expose existing S2 actions for checks.
+services. Its review controls use the reusable S5 components and existing workspace actions.
 Replace that page's layout during S7 without duplicating the controller.
 
 ### Shared numbering and geometry
@@ -225,3 +225,122 @@ Limits: no box drawing/resizing, automatic overlap avoidance, or final visual
 styling. Overlapping proposals remain accessible through the revision list. State
 is session-only. The final designer PDF and marker reuse in export belong to S6;
 S4 does not replace the S1 draft exporter.
+
+## S5 reusable human review components
+
+All files below are client components under `components/review/`. Import their
+exported `*Props` interfaces; types come from the existing contracts/frontend
+modules. Components own only unsaved form drafts. Pass `disabled` while upload,
+analysis, or export is running. No new backend, schema, or AI operation is required.
+
+| Component | Props and callbacks |
+| --- | --- |
+| `RevisionReview` | `revision: Revision \| null`, optional stable `number`, `analysis: Analysis`, `actions: Pick<WorkspaceActions, "acceptRevision" \| "saveRevision" \| "rejectRevision" \| "reopenRevision">`, optional `disabled` |
+| `RevisionEditor` (same file) | `revision`, `onSave: WorkspaceActions["saveRevision"]`, optional `disabled` |
+| `EvidencePanel` | Original `email`, selected `revision: Revision \| null`, `clarifications: readonly Clarification[]` |
+| `ClarificationPanel` | `clarifications`, `actions` containing answerQuestion/applyAnswer/resolveQuestion/deferQuestion/selectRevision/analyze, optional `disabled` |
+| `ConflictPanel` | `conflicts`, `onResolve: WorkspaceActions["resolveConflict"]`, `onSelectRevision`, optional `disabled` |
+| `ProtectedElementsPanel` | `elements: readonly ProtectedElement[]`, `onReview: WorkspaceActions["reviewProtection"]`, optional `disabled` |
+| `ReviewSummary` | `summary: ReviewSummary \| null` from `view.summary` |
+| `FinalizationPanel` | `view` containing blockers/finalized/screen, `actions` containing finalize/openPackage/backToReview/selectRevision, optional `disabled` |
+
+Use these beside the S4 viewer/list/location controls. With `view` and `actions`
+from the single existing `useWorkspace(services)` controller:
+
+```tsx
+const revisions = view.analysis?.revisions ?? [];
+const selected = revisions.find(r => r.id === view.selectedRevisionId) ?? null;
+const numbers = numberRevisions(revisions);
+const busy = view.isUploading || view.isAnalyzing || view.isExporting;
+// Render when view.analysis exists:
+<RevisionReview key={selected?.id ?? "none"} revision={selected}
+  number={selected ? numbers[selected.id] : undefined}
+  analysis={view.analysis!} actions={actions} disabled={busy} />
+<EvidencePanel email={view.email} revision={selected}
+  clarifications={view.analysis!.clarifications} />
+<ClarificationPanel clarifications={view.analysis!.clarifications}
+  actions={actions} disabled={busy} />
+<ConflictPanel conflicts={view.analysis!.conflicts}
+  onResolve={actions.resolveConflict} onSelectRevision={actions.selectRevision} disabled={busy} />
+<ProtectedElementsPanel elements={view.analysis!.protectedElements}
+  onReview={actions.reviewProtection} disabled={busy} />
+<ReviewSummary summary={view.summary} />
+<FinalizationPanel view={view} actions={actions} disabled={busy} />
+```
+
+Render the revision inspector with the selected revision ID as its React key so
+unsaved rejection/editor drafts do not leak between revisions. The editor resets
+its draft after a saved canonical instruction changes. Full working imports and
+wiring are in `app/page.tsx`.
+
+### Review lifecycle and evidence
+
+Accept and save-and-approve validate required values, instruction, verified
+location, linked blocking questions, and conflicts. Save without approval remains
+pending. Save-and-approve uses `edited`; human edits receive a nonempty review
+note (default `Human edited instruction.`), including when later accepted. Existing
+AI reason/evidence and source quotations are preserved. Rejection requires a note;
+reopening retains the instruction and returns to pending. Removing an element needs
+no replacement. A `review` operation needs an actionable instruction and a human
+review note documenting the check or nonblocking dependency; it needs no invented
+replacement. The human remains responsible for judging adequacy.
+
+The evidence panel displays artwork evidence, direct/inferred classification,
+exact source quotes, original numbered email lines, and supplied answers. Source
+links use `source-L1` / `source-<questionId>` anchors. Blocker links use
+`review-<entityId>` and select related revisions through the existing controller.
+
+Clarification sequence:
+
+1. Record the answer; this does not approve or resolve anything.
+2. Apply it only to declared `targets` (`newValue` or `instruction`). Preserve an
+   answer source with the exact value and question ID; reopen affected revisions.
+3. Inspect the resulting instruction, then explicitly resolve. For targeted
+   answers, resolution checks that those fields contain the recorded answer.
+4. Review and approve affected revisions separately.
+
+Changing an answer removes its stale applied source reference until applied again.
+The old instruction remains pending for review. Defer preserves the answer but
+leaves a blocking question unresolved. Questions without local targets require
+manual assessment or explicit reanalysis. No accept/edit/question action calls AI.
+
+Conflicts require a nonempty resolution explanation and reopen their linked
+revisions. Dependencies remain separate and do not become conflicts automatically.
+Protection decisions preserve element, reason, and location; only `confirmed`
+items are preservation instructions, while `excluded` decisions remain inspectable.
+
+Successful explicit reanalysis replaces proposals and resets all revision,
+location, conflict, protection, and question-resolution decisions. Nonempty recorded
+answers, including deferred answers, travel in the existing request contract;
+returned matching answer records remain inspectable but require fresh resolution.
+Artwork and email remain. Failure preserves the complete prior review. The UI
+explains the reset before the reanalysis button is used.
+
+### Finalization and S6 consumption
+
+`view.summary` and `view.blockers` are derived, never duplicate local state.
+All pending decisions, incomplete approved instructions, unverified approved
+locations, unresolved blocking questions/conflicts, and pending protection
+choices block finalization. Deferred blocking questions remain blockers even if
+linked revisions are rejected. `actions.finalize()` validates again and sets
+`finalized` only on success; any material review action clears it. Selection,
+zoom, visibility, and navigation do not invalidate approval.
+
+`actions.openPackage()` permits draft preparation while blockers remain. It does
+not approve anything. The finalization panel shows draft/approved preparation
+state; S5 provides no final PDF implementation.
+
+S6 should implement `WorkspaceServices.exportPackage({ artwork, analysis, mode })`
+and invoke it via `actions.exportPackage(mode)`. The controller guards approved
+export with both explicit finalization and a fresh `finalizationBlockers` check.
+Freeze review controls during export. Use `isApproved` and other existing helpers
+from `lib/workspace.ts`; approved instructions exclude rejected proposals. Take
+confirmed protections, recorded resolutions, dependencies, sources and verified
+locations directly from the supplied analysis. Compute marker numbers from the
+full revision array before filtering, using the S4 helper. Preserve original
+selected-page coverage. No copied approval logic or second review state is needed.
+
+Limits: session-only memory, no audit history or collaboration, no semantic
+validation of a manager's instruction/answer/resolution beyond the basic rules.
+The existing S1 draft exporter is still a feasibility adapter; approved and full
+multi-page PDF export are S6. Final design integration remains S7.

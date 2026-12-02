@@ -51,6 +51,10 @@ analysis.dependencies.push({ id: "D1", description: "New barcode arrives later",
 analysis = verifyLocation(analysis, "R1", 1);
 analysis = decideRevision(analysis, "R1", "accept");
 assert.equal(finalizationBlockers(analysis).length, 0, "Authorized removal needs no fabricated replacement");
+analysis = editRevision(analysis, "R1", { operation: "review", newValue: null,
+  instruction: "Designer to check contrast against the approved orange asset before layout handoff.", reviewNote: "Nonblocking designer check; no replacement copy required." }, true);
+assert.equal(analysis.revisions[0].status, "edited", "A documented actionable review needs no replacement value");
+assert.equal(finalizationBlockers(analysis).length, 0);
 analysis.conflicts.push({ id: "C1", description: "Existing values disagree", revisionIds: ["R1"], blocking: true, resolutionNote: "" });
 analysis.protectedElements.push({ id: "P1", element: "Logo", reason: "Preserve", location: copy(revision.location), status: "pending" });
 assert(finalizationBlockers(analysis).some(b => b.entityId === "C1"));

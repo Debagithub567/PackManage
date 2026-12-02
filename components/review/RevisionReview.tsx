@@ -40,7 +40,7 @@ export function RevisionReview({ revision, number, analysis, actions, disabled }
   const [rejection, setRejection] = useState("");
   if (!revision) return <p>Select a revision to review its instruction.</p>;
   const blockers = revisionBlockers(analysis, revision);
-  return <section aria-label="Revision review" style={{ border: "1px solid #9ca3af", padding: 12 }}>
+  return <section id={`review-${revision.id}`} aria-label="Revision review" style={{ border: "1px solid #9ca3af", padding: 12 }}>
     <h2>{number}. {revision.element} ({revision.id})</h2>
     <p>{revision.kind} · {revision.elementType} · <strong data-testid="review-status">{revision.status}</strong></p>
     <dl>

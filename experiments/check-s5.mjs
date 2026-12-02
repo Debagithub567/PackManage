@@ -5,6 +5,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 const actual = JSON.parse(await readFile("artifacts/s3/complete.json", "utf8"));
+const completeEmail = "Hi team, please increase net weight from 480 g to 600 g.\nChange peach flavour to orange and replace honey with date syrup.\nUpdate the marketing tagline; the approved replacement copy and nutrition values are not ready.\nKeep the ORCHARD brand logo unchanged.";
+const dynamicEmail = "Please increase net weight to 700 g. The existing net weight is 500 g.\nKeep ORCHARD branding, peach flavour, the peach illustration, recipe and marketing claims unchanged.\nRemove the existing barcode and leave its area blank for now. Product team will supply the new GS1 barcode next week.";
 const output = "artifacts/s5";
 await mkdir(output, { recursive: true });
 const cache = path.join(homedir(), "Library/Caches/ms-playwright");
@@ -26,7 +28,7 @@ try {
   await page.getByTestId("artwork-info").waitFor();
   await page.getByRole("button", { name: "Load all pages for analysis" }).click();
   await page.waitForFunction(() => !document.querySelector('input[type=file]').disabled);
-  await page.getByLabel("Change request", { exact: true }).fill("Use the actual saved S3 analysis for human review checks.\nPreserve ORCHARD branding.");
+  await page.getByLabel("Change request", { exact: true }).fill(completeEmail);
   await page.getByRole("button", { name: "Analyze with Gemini", exact: true }).click();
   await page.getByTestId("proposal").waitFor();
   const state = () => page.getByTestId("proposal").textContent().then(JSON.parse);
@@ -66,6 +68,7 @@ try {
   const unrelatedBefore = (await state()).revisions.filter(r => !question.revisionIds.includes(r.id));
   await questionPanel.getByRole("button", { name: "Defer question", exact: true }).click();
   assert.equal((await state()).clarifications.find(q => q.id === question.id).status, "deferred");
+  assert.match(await page.getByTestId("finalization-blockers").textContent(), new RegExp(question.id));
   await questionPanel.getByLabel(`Answer for ${question.id}`, { exact: true }).fill(answer);
   await questionPanel.getByRole("button", { name: "Record answer", exact: true }).click();
   assert.equal((await state()).clarifications.find(q => q.id === question.id).resolution, "open");
@@ -98,15 +101,22 @@ try {
   assert(updated.revisions.every(r => r.status === "pending" && r.location.status === "unverified"));
   assert.equal(updated.clarifications.find(q => q.id === question.id).answer, answer);
   assert.equal(updated.clarifications.find(q => q.id === question.id).resolution, "open");
-  assert.equal(lastRequest.email, "Use the actual saved S3 analysis for human review checks.\nPreserve ORCHARD branding.");
+  assert.equal(lastRequest.email, completeEmail);
   assert.equal(lastRequest.pages.length, 2);
   checks.push("Reanalysis sends recorded answers, preserves artwork/email, resets successful review and preserves all review state on failure");
 
   replay = JSON.parse(await readFile("artifacts/s3/dynamic-conflict.json", "utf8"));
-  await page.getByRole("button", { name: "Reanalyze and reset decisions", exact: true }).click();
+  await page.getByLabel("Change request", { exact: true }).fill(dynamicEmail);
+  await page.getByRole("button", { name: "Analyze with Gemini", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('input[type=file]').disabled);
   const conflict = replay.analysis.conflicts.find(c => c.blocking);
   assert(conflict, "Saved real S3 fixture must include a blocking conflict");
+  await page.getByRole("button", { name: "Finalize approved package", exact: true }).click();
+  assert.match(await page.getByTestId("finalization-status").textContent(), /Draft/);
+  assert.match(await page.getByTestId("finalization-blockers").textContent(), new RegExp(conflict.id));
+  await page.getByRole("button", { name: "Prepare draft package", exact: true }).click();
+  assert.match(await page.getByTestId("workspace-state").textContent(), /Workspace: package/);
+  await page.getByRole("button", { name: "Return to review", exact: true }).click();
   const conflictPanel = page.locator(`[data-conflict-id="${conflict.id}"]`);
   assert.equal(await conflictPanel.getByRole("button", { name: "Resolve conflict", exact: true }).isDisabled(), true);
   await conflictPanel.getByLabel(`Resolution for ${conflict.id}`, { exact: true }).fill("Brand manager confirms observed 480 g as baseline and authorizes 700 g replacement.");
@@ -116,6 +126,39 @@ try {
   assert(updated.revisions.filter(r => conflict.revisionIds.includes(r.id)).every(r => r.status === "pending"));
   assert(updated.dependencies.some(d => /barcode/i.test(d.description)), "Authorized future barcode dependency stays separate");
   checks.push("Saved real S3 conflict requires an explanation and reopens related revisions; authorized barcode dependency stays separate");
+  const protections = replay.analysis.protectedElements;
+  assert(protections.length >= 2);
+  await page.locator(`[data-protection-id="${protections[0].id}"]`).getByRole("button", { name: "Confirm preservation", exact: true }).click();
+  await page.locator(`[data-protection-id="${protections[1].id}"]`).getByRole("button", { name: "Exclude preservation", exact: true }).click();
+  updated = await state();
+  assert.equal(updated.protectedElements[0].status, "confirmed");
+  assert.equal(updated.protectedElements[1].status, "excluded");
+  assert.deepEqual(updated.protectedElements[0].location, protections[0].location);
+  for (const revision of replay.analysis.revisions) {
+    await select(revision.id);
+    await page.getByRole("button", { name: "Confirm box location", exact: true }).click();
+    await page.getByRole("button", { name: "Accept selected proposal", exact: true }).click();
+  }
+  assert.equal(await page.locator('[data-summary="approved"]').textContent(), "3");
+  assert.equal(await page.locator('[data-summary="pending"]').textContent(), "0");
+  assert.equal(await page.getByTestId("finalization-blockers").count(), 0);
+  await page.getByRole("button", { name: "Finalize approved package", exact: true }).click();
+  assert.match(await page.getByTestId("finalization-status").textContent(), /^Finalized/);
+  assert.match(await page.getByTestId("workspace-state").textContent(), /Workspace: package/);
+  // Visibility is presentation-only and must not invalidate approval.
+  await page.getByRole("button", { name: "Hide annotations", exact: true }).click();
+  assert.match(await page.getByTestId("finalization-status").textContent(), /^Finalized/);
+  await page.getByRole("button", { name: "Show annotations", exact: true }).click();
+  await select(replay.analysis.revisions[0].id);
+  await page.getByLabel("Revision instruction").fill("Brand manager revised the approved weight instruction.");
+  await page.getByRole("button", { name: "Save without approving", exact: true }).click();
+  assert.match(await page.getByTestId("finalization-status").textContent(), /^Draft/);
+  assert.equal(await page.locator('[data-summary="pending"]').textContent(), "1");
+  await page.getByRole("button", { name: "Save and approve", exact: true }).click();
+  await page.getByRole("button", { name: "Finalize approved package", exact: true }).click();
+  assert.match(await page.getByTestId("finalization-status").textContent(), /^Finalized/);
+  await page.getByRole("region", { name: "Package finalization", exact: true }).screenshot({ path: path.join(output, "finalized-review.png") });
+  checks.push("Protected confirmations/exclusions retained; blockers prevent finalization, draft preparation remains available, all decisions finalize explicitly, material edits invalidate approval and summary updates immediately");
   assert.deepEqual(errors, []);
   await writeFile(path.join(output, "results.json"), JSON.stringify({ checks }, null, 2));
   console.log(checks.join("\n"));

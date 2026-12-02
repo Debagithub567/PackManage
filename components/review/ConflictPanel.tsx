@@ -12,7 +12,7 @@ export interface ConflictPanelProps {
 }
 function ConflictItem({ conflict, onResolve, onSelectRevision, disabled }: Omit<ConflictPanelProps, "conflicts"> & { conflict: Conflict }) {
   const [note, setNote] = useState(conflict.resolutionNote);
-  return <article data-conflict-id={conflict.id} style={{ border: "1px solid #9ca3af", padding: 12 }}>
+  return <article id={`review-${conflict.id}`} data-conflict-id={conflict.id} style={{ border: "1px solid #9ca3af", padding: 12 }}>
     <h3>{conflict.id}: {conflict.description}</h3>
     <p>{conflict.blocking ? "Blocking" : "Nonblocking"} · {conflict.resolutionNote ? "Resolved" : "Unresolved"}</p>
     <p>Related revisions: {conflict.revisionIds.map(id => <button key={id} disabled={disabled} onClick={() => onSelectRevision(id)}>{id}</button>)}</p>

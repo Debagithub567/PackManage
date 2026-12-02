@@ -1,8 +1,9 @@
 # PackManage
 
-S1–S4 provide verified Gemini analysis, shared contracts, browser artwork
+S1–S5 provide verified Gemini analysis, shared contracts, browser artwork
 processing, workspace state, and an interactive SVG annotation viewer with location
-verification. The running page is a temporary test interface. S5–S9 and the final
+verification, clarification, human review, and explicit finalization. The running
+page is a temporary test interface. S6–S9 and the final
 visual frontend remain.
 
 ## Run locally
@@ -46,6 +47,8 @@ npm run check:s2
 npm run check:s3
 # S4 browser checks replay a saved real S3 response (no AI requests):
 npm run check:s4
+# S5 review browser checks with saved S3 responses (no AI requests):
+npm run check:s5
 ```
 
 The browser experiment uses an existing cached Chromium on this Mac. On another
@@ -74,3 +77,8 @@ No full review UI or finalized export package is claimed yet. See
 S4 adds reusable viewer, overlay, revision list, and location review components.
 See [S4 results](experiments/S4-results.md) and the component interfaces/example in
 [the frontend contract](docs/frontend-integration.md#s4-reusable-annotation-components).
+
+S5 adds revision editing, evidence, clarification, conflict, protection, summary,
+and finalization components using the same controller. See
+[S5 results](experiments/S5-results.md) and the S5 section of the frontend contract.
+Successful reanalysis resets decisions; failure retains the current review.

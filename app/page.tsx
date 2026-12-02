@@ -4,6 +4,9 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { useState } from "react";
 import { ArtworkViewer } from "../components/artwork/ArtworkViewer";
 import { RevisionList } from "../components/artwork/RevisionList";
+import { ProtectedElementsPanel } from "../components/review/ProtectedElementsPanel";
+import { ReviewSummary } from "../components/review/ReviewSummary";
+import { FinalizationPanel } from "../components/review/FinalizationPanel";
 import { ClarificationPanel } from "../components/review/ClarificationPanel";
 import { ConflictPanel } from "../components/review/ConflictPanel";
 import { RevisionReview } from "../components/review/RevisionReview";
@@ -71,11 +74,13 @@ export default function FeasibilityPage() {
       </>}
     </>}
     <p><label>Change request<br /><textarea aria-label="Change request" rows={5} cols={90} style={{ maxWidth: "100%", boxSizing: "border-box" }} value={view.email} disabled={busy} onChange={e => actions.setEmail(e.target.value)} /></label></p>
-    <button disabled={busy || !artwork || !view.email.trim()} onClick={() => void actions.analyze()}>{view.analysis ? "Reanalyze and reset review" : "Analyze with Gemini"}</button>{" "}
+    <button disabled={busy || !artwork || !view.email.trim()} onClick={() => void actions.analyze()}>Analyze with Gemini</button>{" "}
     <button disabled={busy || !view.analysis} onClick={() => void actions.exportPackage("draft")}>Export test draft PDF</button>
+    {view.analysis && <p>Analyzing again replaces proposals and resets review decisions on success. Failed analysis preserves your review.</p>}
     {busy && <p role="status">Processing…</p>}
     {view.error && <p role="alert">{view.error}</p>}
     <p data-testid="workspace-state">Workspace: {view.screen}; proposals: {view.analysis?.revisions.length ?? 0}; approved: {view.summary?.approved ?? 0}</p>
+    <ReviewSummary summary={view.summary} />
     {artwork && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 16 }}>
       <ArtworkViewer artwork={artwork} revisions={visibleRevisions} markerNumbers={markerNumbers}
         selectedPageNumber={view.selectedPageNumber} selectedRevisionId={view.selectedRevisionId}
@@ -98,6 +103,12 @@ export default function FeasibilityPage() {
     {view.analysis && <>
       <ClarificationPanel clarifications={view.analysis.clarifications} actions={actions} disabled={busy} />
       <ConflictPanel conflicts={view.analysis.conflicts} onResolve={actions.resolveConflict} onSelectRevision={actions.selectRevision} disabled={busy} />
+      <ProtectedElementsPanel elements={view.analysis.protectedElements} onReview={actions.reviewProtection} disabled={busy} />
+      {!!view.analysis.dependencies.length && <section aria-label="Future dependencies"><h2>Authorized future dependencies</h2><ul>
+        {view.analysis.dependencies.map(d => <li key={d.id}>{d.id}: {d.description} Next action: {d.nextAction} ({d.revisionIds.join(", ")})</li>)}
+      </ul></section>}
+      {!!view.analysis.warnings.length && <section aria-label="Analysis warnings"><h2>Analysis warnings</h2><ul>{view.analysis.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></section>}
+      <FinalizationPanel view={view} actions={actions} disabled={busy} />
     </>}
     {view.analysis && <pre data-testid="proposal" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(view.analysis, null, 2)}</pre>}
   </main>;
