@@ -4,6 +4,7 @@ import type { AnalyzeRequest } from "../contracts";
 import { analysisContents, systemPrompt } from "./prompt";
 import { providerJsonSchema } from "./schema";
 import { InvalidAnalysisError, normalizeAnalysis } from "./normalize";
+import { geminiFailureDetails, geminiRequestPolicy } from "./request-policy";
 
 export async function analyzeArtwork(request: AnalyzeRequest) {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -14,7 +15,10 @@ export async function analyzeArtwork(request: AnalyzeRequest) {
     model, contents: analysisContents(request),
     config: { systemInstruction: systemPrompt, responseMimeType: "application/json",
       responseJsonSchema: providerJsonSchema(), maxOutputTokens: 16000,
-      httpOptions: { timeout: 75000, retryOptions: { attempts: 1 } } },
+      ...geminiRequestPolicy() },
+  }).catch((error: unknown) => {
+    console.error("Gemini analysis failed", { model, elapsedMs: Date.now() - start, ...geminiFailureDetails(error) });
+    throw error;
   });
   if (response.candidates?.[0]?.finishReason !== "STOP" || !response.text) throw new InvalidAnalysisError("AI returned an incomplete or blocked analysis.");
   let value: unknown;
