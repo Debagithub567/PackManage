@@ -19,6 +19,7 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
   const [state, setState] = useState<State>(emptyState);
   // Ignore late upload/analysis results after inputs change. No version history.
   const pendingInput = useRef(0);
+  const exportInFlight = useRef(false);
   function changeAnalysis(update: (analysis: Analysis) => Analysis) {
     setState(current => {
       if (!current.analysis) return { ...current, error: "Analyze artwork first." };
@@ -120,6 +121,9 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
     openPackage() { setState(current => current.analysis ? { ...current, screen: "package" } : current); },
     backToReview() { setState(current => current.analysis ? { ...current, screen: "review" } : current); },
     async exportPackage(mode) {
+      if (exportInFlight.current) return;
+      if (state.isAnalyzing || state.isUploading) { setState(current => ({ ...current, error: "Wait for processing to finish before exporting." })); return; }
+      exportInFlight.current = true;
       setState(current => ({ ...current, isExporting: true, error: null }));
       try {
         if (!state.artwork || !state.analysis) throw new Error("Analyze artwork before exporting.");
@@ -127,6 +131,7 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
         await services.exportPackage({ artwork: state.artwork, analysis: state.analysis, mode });
         setState(current => ({ ...current, isExporting: false }));
       } catch (error) { setState(current => ({ ...current, isExporting: false, error: message(error) })); }
+      finally { exportInFlight.current = false; }
     },
     reset() { ++pendingInput.current; setState(emptyState()); },
   };

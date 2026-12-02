@@ -15,29 +15,14 @@ import { LocationReview } from "../components/artwork/LocationReview";
 import { numberRevisions } from "../lib/artwork/annotations";
 import { analyze } from "../lib/analysis-service";
 import { prepareArtwork } from "../lib/artwork-service";
-import { createDraftPdf } from "../lib/feasibility/export";
+import { exportDesignerPackage } from "../lib/export-service";
+import { PackagePanel } from "../components/package/PackagePanel";
 import type { WorkspaceServices } from "../lib/frontend";
 
-// Temporary adapter to preserve the S1 single-page draft experiment. The full
-// multi-page approved designer package remains S6 work.
 const services: WorkspaceServices = {
   processArtwork: prepareArtwork,
   analyze,
-  async exportPackage({ artwork, analysis, mode }) {
-    if (mode !== "draft") throw new Error("The final package exporter will be integrated in S6.");
-    const page = artwork.pages[0];
-    const proposal = {
-      revisions: analysis.revisions.filter(r => r.location.pageNumber === page.pageNumber).map(r => ({
-        ...r, sourceQuote: r.sources.map(s => s.quote).join("; "), boundingBox: r.location.boundingBox,
-      })),
-      questions: analysis.clarifications.map(q => q.question), conflicts: analysis.conflicts.map(c => c.description),
-      protectedElements: analysis.protectedElements.map(p => p.element), warnings: analysis.warnings,
-    };
-    const blob = createDraftPdf({ ...page, mimeType: "image/jpeg", pageCount: artwork.totalPages }, proposal);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a"); link.href = url; link.download = "PackManage_S1_Draft.pdf"; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  },
+  exportPackage: exportDesignerPackage,
 };
 
 export default function FeasibilityPage() {
@@ -75,7 +60,7 @@ export default function FeasibilityPage() {
     </>}
     <p><label>Change request<br /><textarea aria-label="Change request" rows={5} cols={90} style={{ maxWidth: "100%", boxSizing: "border-box" }} value={view.email} disabled={busy} onChange={e => actions.setEmail(e.target.value)} /></label></p>
     <button disabled={busy || !artwork || !view.email.trim()} onClick={() => void actions.analyze()}>Analyze with Gemini</button>{" "}
-    <button disabled={busy || !view.analysis} onClick={() => void actions.exportPackage("draft")}>Export test draft PDF</button>
+
     {view.analysis && <p>Analyzing again replaces proposals and resets review decisions on success. Failed analysis preserves your review.</p>}
     {busy && <p role="status">Processing…</p>}
     {view.error && <p role="alert">{view.error}</p>}
@@ -109,6 +94,7 @@ export default function FeasibilityPage() {
       </ul></section>}
       {!!view.analysis.warnings.length && <section aria-label="Analysis warnings"><h2>Analysis warnings</h2><ul>{view.analysis.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></section>}
       <FinalizationPanel view={view} actions={actions} disabled={busy} />
+      <PackagePanel view={view} actions={actions} />
     </>}
     {view.analysis && <pre data-testid="proposal" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(view.analysis, null, 2)}</pre>}
   </main>;

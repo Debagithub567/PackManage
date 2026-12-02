@@ -1,9 +1,9 @@
 # PackManage
 
-S1–S5 provide verified Gemini analysis, shared contracts, browser artwork
+S1–S6 provide verified Gemini analysis, shared contracts, browser artwork
 processing, workspace state, and an interactive SVG annotation viewer with location
 verification, clarification, human review, and explicit finalization. The running
-page is a temporary test interface. S6–S9 and the final
+page is a temporary test interface. S7–S9 and the final
 visual frontend remain.
 
 ## Run locally
@@ -20,7 +20,9 @@ npm run dev
 Open http://127.0.0.1:3000. Upload a PDF/PNG/JPEG, select a page (or load all pages
 when there are at most four), paste a change request, and analyze. All AI results
 are unapproved proposals with unverified locations.
-The export button generates a feasibility draft, not a finalized designer brief.
+Download a complete draft designer PDF at any time after analysis. Review and
+explicitly finalize to enable approved PDF download. Download the unchanged original
+artwork separately.
 
 Get a free Gemini Developer API key from https://aistudio.google.com/api-keys.
 Select a project using the free tier; do not enable Cloud Billing or upgrade the
@@ -49,6 +51,8 @@ npm run check:s3
 npm run check:s4
 # S5 review browser checks with saved S3 responses (no AI requests):
 npm run check:s5
+# S6 browser downloads and offline PDF extraction (no AI requests):
+npm run check:s6
 ```
 
 The browser experiment uses an existing cached Chromium on this Mac. On another
@@ -71,7 +75,7 @@ S2 checks exercise approval blockers and review rules. S3 implements the finaliz
 request/response contract, validates sources and links, handles unknown replacements,
 and retains supplied answer evidence. `lib/analysis-service.ts` is the real browser
 analysis service for `useWorkspace`; `lib/artwork-service.ts` adapts S1 preprocessing.
-No full review UI or finalized export package is claimed yet. See
+Review controls and complete draft/approved package exports are available. See
 [S3 results](experiments/S3-results.md) for measured results and limits.
 
 S4 adds reusable viewer, overlay, revision list, and location review components.
@@ -82,3 +86,11 @@ S5 adds revision editing, evidence, clarification, conflict, protection, summary
 and finalization components using the same controller. See
 [S5 results](experiments/S5-results.md) and the S5 section of the frontend contract.
 Successful reanalysis resets decisions; failure retains the current review.
+
+S6 provides multi-page annotated designer PDFs, stable numbered revision briefs,
+confirmed preservation instructions, dependencies, and separate original downloads.
+See [S6 results](experiments/S6-results.md) and the production export section in
+[the frontend contract](docs/frontend-integration.md#s6-production-designer-package-export).
+The bundled font supports common Latin/Greek/Cyrillic text; unsupported glyphs
+produce an export error instead of missing text. Existing processed artwork
+previews are used in the handoff PDF; original-file downloads preserve source quality.

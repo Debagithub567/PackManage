@@ -1,6 +1,6 @@
 # PackManage frontend integration contract
 
-S2 contracts with S3 services and S4–S5 annotation/review components; final visual design remains separate.
+S2 contracts with S3 services and S4–S6 annotation/review/export components; final visual design remains separate.
 Canonical types and runtime schemas: [`lib/contracts.ts`](../lib/contracts.ts).
 
 ## Responsibility boundary
@@ -35,8 +35,8 @@ uses these services through `useWorkspace`. Do not implement a second backend.
 Three screens may be states of one page. Use the exported `WorkspaceView`,
 `WorkspaceActions`, and `FrontendProps` from `lib/frontend.ts` as the root props.
 The headless `useWorkspace(services)` controller supplies them. Processing and
-analysis services and reusable review controls are available; S6 provides final package export and S7 connects
-the supplied visual components. The current draft exporter remains a test adapter.
+analysis services, reusable review controls, and complete S6 package export are
+available. S7 connects the supplied visual frontend.
 
 ## API
 
@@ -131,7 +131,8 @@ dependencies; and approval status. Always disclose selected and excluded pages.
 Rejected revisions are not approved instructions. Drafts label unresolved items.
 Reuse the original uploaded file for original-file download and keep it unchanged.
 
-The S1 draft export is an experiment; the complete package implementation is S6.
+The production package service is `lib/export-service.ts`; the historical S1
+exporter is no longer connected to the application.
 Development fixtures may be used for visual work, but must never become production
 AI fallback results. No database, authentication, audit history, or final artwork editing.
 
@@ -223,8 +224,7 @@ across using the rendered SVG width. Zoom resizes that shared container.
 
 Limits: no box drawing/resizing, automatic overlap avoidance, or final visual
 styling. Overlapping proposals remain accessible through the revision list. State
-is session-only. The final designer PDF and marker reuse in export belong to S6;
-S4 does not replace the S1 draft exporter.
+is session-only. S6 now reuses the numbering and geometry helpers for PDF export.
 
 ## S5 reusable human review components
 
@@ -330,8 +330,8 @@ zoom, visibility, and navigation do not invalidate approval.
 not approve anything. The finalization panel shows draft/approved preparation
 state; S5 provides no final PDF implementation.
 
-S6 should implement `WorkspaceServices.exportPackage({ artwork, analysis, mode })`
-and invoke it via `actions.exportPackage(mode)`. The controller guards approved
+S6 implements `WorkspaceServices.exportPackage({ artwork, analysis, mode })` in
+`lib/export-service.ts`. Invoke it via `actions.exportPackage(mode)`. The controller guards approved
 export with both explicit finalization and a fresh `finalizationBlockers` check.
 Freeze review controls during export. Use `isApproved` and other existing helpers
 from `lib/workspace.ts`; approved instructions exclude rejected proposals. Take
@@ -342,5 +342,114 @@ selected-page coverage. No copied approval logic or second review state is neede
 
 Limits: session-only memory, no audit history or collaboration, no semantic
 validation of a manager's instruction/answer/resolution beyond the basic rules.
-The existing S1 draft exporter is still a feasibility adapter; approved and full
-multi-page PDF export are S6. Final design integration remains S7.
+S6 supplies draft and approved multi-page PDF export. Final design integration
+remains S7.
+
+## S6 production designer package export
+
+`lib/export-service.ts` exports:
+
+- `exportDesignerPackage: WorkspaceServices["exportPackage"]` — loads the bundled
+  font and PDF generator on demand, builds the complete PDF, and starts download.
+- `downloadOriginalArtwork(artwork: ArtworkDocument): void` — downloads the existing
+  `originalFile` object unchanged, using its original filename (path/control
+  characters sanitized). It does not reconstruct artwork from previews.
+
+Keep the existing interface and approval boundary:
+
+```tsx
+import { analyze } from "../lib/analysis-service";
+import { prepareArtwork } from "../lib/artwork-service";
+import { exportDesignerPackage } from "../lib/export-service";
+import { useWorkspace } from "../hooks/useWorkspace";
+import { PackagePanel } from "../components/package/PackagePanel";
+
+const services = {
+  processArtwork: prepareArtwork,
+  analyze,
+  exportPackage: exportDesignerPackage,
+};
+function Workspace() {
+  const workspace = useWorkspace(services);
+  return <PackagePanel {...workspace} />;
+}
+```
+
+Use the single controller already mounted in the application; the example shows
+root wiring, not an additional controller to mount beside the review workspace.
+Invoke `actions.exportPackage("draft")` or `actions.exportPackage("approved")`.
+The controller owns explicit finalization checks, fresh review validation,
+`isExporting`, error messages, and an immediate ref guard against duplicate exports.
+Do not invoke the export service directly to bypass that boundary: the service
+interface intentionally does not receive the workspace's `finalized` flag.
+The generator defensively reuses `finalizationBlockers` for approved content.
+Failures retain artwork, analysis, decisions and finalization for correction/retry.
+
+### Reusable package components
+
+All exports are in `components/package/PackagePanel.tsx`:
+
+| Component / exported interface | Props |
+| --- | --- |
+| `PackagePanel` / existing `FrontendProps` | Canonical `view`, `actions`; composes summary, controls, brief preview and confirmed protection summary |
+| `PackageSummary` / `PackageSummaryProps` | `artwork: ArtworkDocument`, `analysis: Analysis`, `finalized: boolean` |
+| `RevisionBriefPreview` / `RevisionBriefPreviewProps` | `analysis: Analysis`, `mode: "draft" \| "approved"`; uses the same row formatter as the PDF |
+| `ExportControls` / `ExportControlsProps` | `artwork`, `finalized`, `hasBlockers`, `isExporting`, `onExport: WorkspaceActions["exportPackage"]`, optional `disabled` |
+
+Reuse the existing controlled S4 `ArtworkViewer` alongside this panel for the
+annotated artwork preview. The temporary page already does so; no second viewer
+or competing selection state is introduced. Confirmed protection instructions
+are previewed separately; existing S5 panels retain all decisions for review.
+
+### PDF generation and contents
+
+`lib/export/designer-pdf.ts` exports `createDesignerPdf(input, fontBase64): Blob`.
+`PackageInput` (`artwork`, `analysis`, `mode`) and shared formatters are in
+`lib/export/package-data.ts`. Normal application code should use the service.
+
+The client generates a jsPDF document with AutoTable wrapping, repeat headers,
+pagination, 9pt body text, margins and page/status footers. Artwork pages use A4
+portrait/landscape according to preview dimensions; the image keeps its aspect
+ratio. Boxes and numbered markers are vector overlays, generated directly from
+processed artwork and normalized coordinates, without application screenshots.
+Other sections use landscape A4 for readable wide tables.
+
+Contents: product/status and original-file coverage; every selected artwork page;
+mandatory revision fields plus actionable instruction, operation and review status;
+confirmed `DO NOT CHANGE` instructions; authorized dependencies; outstanding
+questions/conflicts and review information; resolved notes; separately labelled
+rejected proposals for context. Rejected proposals are never annotations or
+executable rows. Excluded preservation decisions are never mandatory instructions.
+
+Drafts label the entire package `DRAFT — NOT APPROVED`, include pending proposals
+with explicit status, and disclose missing values, unverified locations, blocking
+questions/conflicts and pending preservation choices. Approved export requires
+explicit finalization and fresh validation; only accepted/edited instructions
+are annotated and included in the brief. Nonblocking unresolved information stays
+labelled as outstanding information. All analyzed original page numbers and all
+excluded pages are disclosed; excluded pages are not claimed to be analyzed.
+
+Marker numbers call `numberRevisions(analysis.revisions)` **before filtering**.
+PDF labels pad the same numbers (`1` → `01`). Null boxes keep their number and
+textual location in the brief, with no invented marker. Approved revisions must
+refer to selected pages. Exact email/answer identifiers and quotes are retained.
+Authorized removal rows explicitly say removal needs no replacement, preserve the
+full instruction, and list future replacement delivery as a separate dependency.
+
+Filenames use `PackManage-<sanitized-product>-Draft.pdf` / `...-Approved.pdf`.
+Original downloads use the original File, separately from the annotated PDF.
+A successful download is initiated by the browser; no server storage is involved.
+
+### Limits
+
+Artwork uses the existing processed previews (currently longest edge up to 1800
+pixels), not the vector source PDF. It is a revision handoff, not print-ready
+replacement artwork; the separate original download preserves source fidelity.
+
+The bundled Noto Sans regular font is distributed under the included SIL OFL
+license in `public/fonts/OFL.txt`. Supported Latin, Greek, Cyrillic and common
+punctuation were verified. Every generated text cell is checked against font
+glyphs; unsupported characters (including emoji/CJK not covered by this font)
+stop export with an actionable error rather than silently dropping source text.
+Arbitrary scripts/complex shaping require future font support. No new library,
+AI call, persistence, final visual styling, or deployment is included in S6.

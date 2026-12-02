@@ -79,7 +79,7 @@ export function createDesignerPdf(input: PackageInput, fontBase64: string): Blob
   if (mode === "approved" && revisions.some(r => !coverage.selected.includes(r.location.pageNumber!))) throw new Error("An approved revision refers to a page outside the selected artwork. Verify it on a selected page before export.");
 
   newSection("Structured Revision Brief", mode === "draft" ? "DRAFT — statuses distinguish approved instructions from unapproved proposals." : "APPROVED instructions only. Rejected proposals are excluded.");
-  table(["Revision ID", "Element", "Current value on artwork", "New value", "Location on artwork", "Reason for change", "Operation / instruction / status", "Source"], revisionRows(analysis, mode), [6, 9, 9, 10, 11, 13, 20, 22]);
+  table(["Revision ID", "Element", "Current value on artwork", "New value", "Location on artwork", "Reason for change", "Operation / instruction / status", "Source"], revisionRows(analysis, mode), [8, 9, 9, 10, 11, 12, 20, 21]);
 
   newSection("DO NOT CHANGE", "Confirmed preservation instructions only.");
   const protectedRows = analysis.protectedElements.filter(p => p.status === "confirmed").map(p => [p.element, p.reason, locationText(p.location)]);

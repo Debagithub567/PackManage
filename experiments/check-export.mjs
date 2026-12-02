@@ -8,7 +8,7 @@ await mkdir("artifacts/s6", { recursive: true });
 const font = (await readFile("public/fonts/NotoSans-Regular.ttf")).toString("base64");
 const actual = JSON.parse(await readFile("artifacts/s3/complete.json", "utf8")).analysis;
 const original = await readFile("artifacts/s3/synthetic-artwork.pdf");
-const jpg = (await readFile("artifacts/s1/synthetic-artwork.jpg")).toString("base64");
+const jpg = (await readFile("artifacts/s6/source-artwork.jpg")).toString("base64");
 const artwork = { fileName: "synthetic-artwork.pdf", originalFile: new File([original], "synthetic-artwork.pdf"), totalPages: 2,
   pages: [{ pageNumber: 1, width: 1200, height: 1600, previewUrl: `data:image/jpeg;base64,${jpg}`, mimeType: "image/jpeg", base64: jpg, extractedText: "" }] };
 let blob = createDesignerPdf({ artwork, analysis: actual, mode: "draft" }, font);
