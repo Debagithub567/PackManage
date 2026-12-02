@@ -42,20 +42,17 @@ npm run check:core
 npm run build
 # One real Gemini request, followed by browser review/download checks:
 npm run check:s7 -- --live
-# No AI calls: replay the saved real S3 conflict response:
+# No AI calls: deterministic ordinary and edge-case journeys:
 npm run check:s7
-# Or replay a saved successful S7 response:
-S7_ANALYSIS_FILE=artifacts/s7/live-analysis.json npm run check:s7
 ```
 
-The browser smoke test covers all screens, upload errors and PDF/page processing,
-annotations, review, finalization, downloads, original-file SHA-256, provider error
-recovery, mobile handoff, reset, and PNG/JPEG uploads. It uses cached Chromium on
-this Mac; set `S1_CHROMIUM_PATH` to a Chromium executable on another machine.
-`S1_BASE_URL` overrides the local URL. Outputs stay in ignored `artifacts/s7/`.
-Default replay requires `artifacts/s3/dynamic-conflict.json` from prior S3 testing;
-`--live` works without it. Live tests use only synthetic input artwork and emails.
-Review answers and decisions in the test are explicit test inputs.
+The current browser smoke test follows the single-issue workflow end to end,
+including atomic approval, optional comments, deletion, advancement, inline missing
+information, generation and all three PDF downloads. Default runs use explicit
+edge-case fixtures; `--live` makes one real Gemini call using matching synthetic
+packaging and email, then runs deterministic edge cases. Outputs remain in ignored
+`artifacts/final-flow/`. Set `S1_CHROMIUM_PATH` for a Chromium executable on another
+machine, and `S1_BASE_URL` to override the local server URL.
 
 `check:s2` retains the existing pure contract/review checks. `check:core` also
 runs the unchanged normalization and PDF engine checks. The S1/S3 browser commands
@@ -88,3 +85,7 @@ shows both synchronized outputs and offers complete-package, annotated-artwork,
 and written-brief PDF downloads using S6. Saved manager comments have a dedicated
 brief field. Run `npm run check:deliverables` for focused PDF verification.
 See [final UX and deliverable results](experiments/final-ux-deliverables-results.md).
+
+The final review shows exactly one issue, one comment/answer area, Approve/Delete,
+and Previous/Next, with automatic advancement. Generation incorporates preservation
+confirmation. See [final live acceptance results](experiments/final-completion-results.md).

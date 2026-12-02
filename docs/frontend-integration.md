@@ -513,3 +513,20 @@ bytes, canonical instructions/sources and confirmed protection changes are retai
 Handoff presents both deliverables and provides Download complete revision package
 PDF (primary), Download annotated artwork PDF, and Download written designer brief
 PDF. See `experiments/final-ux-deliverables-results.md` for measured verification.
+
+## Final single-issue UX correction (current)
+
+The manager reviews exactly one issue at a time. `actions.reviewIssue(id,
+"approve" | "delete", comment, location?)` executes one immutable transaction
+against current controller state, then selects the next pending issue. It composes
+existing answer, review and location rules; errors do not partially apply changes.
+No separate comment save, clarification resolution, protection confirmation or
+draft control is exposed in primary review. Previous/Next revisits every canonical
+issue. Deleted-only blockers are ignored; shared retained requirements remain.
+
+`generationAnalysis` prepares the displayed preservation summary; finalize validates
+and stores that same analysis atomically. Default preservation is included in both
+written outputs. `ArtworkCanvas` fits both dimensions so current-page markers,
+including lower-page issues, remain visible. Original page numbering and full-list
+issue numbering are preserved. See `experiments/final-completion-results.md` for
+the successful live upload-to-three-PDF journey and deterministic edge cases.
