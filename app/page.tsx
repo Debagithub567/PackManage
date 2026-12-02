@@ -4,6 +4,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { useState } from "react";
 import { ArtworkViewer } from "../components/artwork/ArtworkViewer";
 import { RevisionList } from "../components/artwork/RevisionList";
+import { RevisionReview } from "../components/review/RevisionReview";
+import { EvidencePanel } from "../components/review/EvidencePanel";
 import { LocationReview } from "../components/artwork/LocationReview";
 import { numberRevisions } from "../lib/artwork/annotations";
 import { analyze } from "../lib/analysis-service";
@@ -40,7 +42,6 @@ export default function FeasibilityPage() {
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
   const [filter, setFilter] = useState("all");
   const [pageSelection, setPageSelection] = useState("1");
-  const [rejectionNote, setRejectionNote] = useState("");
   const revisions = view.analysis?.revisions ?? [];
   const markerNumbers = numberRevisions(revisions);
   const visibleRevisions = revisions.filter(r => filter === "all" || r.kind === filter);
@@ -85,13 +86,11 @@ export default function FeasibilityPage() {
         <RevisionList revisions={visibleRevisions} markerNumbers={markerNumbers} selectedRevisionId={view.selectedRevisionId}
           onSelectRevision={actions.selectRevision} disabled={busy} />
         <LocationReview revision={selectedRevision} pages={artwork.pages} onVerify={actions.verifyLocation} onFlag={actions.flagLocation} disabled={busy} />
-        {selectedRevision && <details>
-          <summary>Existing review actions (test controls)</summary>
-          <button disabled={busy} onClick={() => actions.acceptRevision(selectedRevision.id)}>Accept selected proposal</button>{" "}
-          <button disabled={busy} onClick={() => actions.reopenRevision(selectedRevision.id)}>Reopen selected proposal</button>
-          <p><label>Rejection note <input aria-label="Rejection note" value={rejectionNote} onChange={e => setRejectionNote(e.target.value)} /></label></p>
-          <button disabled={busy || !rejectionNote.trim()} onClick={() => actions.rejectRevision(selectedRevision.id, rejectionNote)}>Reject selected proposal</button>
-        </details>}
+        {view.analysis && <>
+          <RevisionReview key={selectedRevision?.id ?? "none"} revision={selectedRevision} number={selectedRevision ? markerNumbers[selectedRevision.id] : undefined}
+            analysis={view.analysis} actions={actions} disabled={busy} />
+          <EvidencePanel email={view.email} revision={selectedRevision} clarifications={view.analysis.clarifications} />
+        </>}
       </div>
     </div>}
     {view.analysis && <pre data-testid="proposal" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(view.analysis, null, 2)}</pre>}

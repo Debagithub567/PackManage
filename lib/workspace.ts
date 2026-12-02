@@ -13,7 +13,7 @@ export function isApproved(revision: Revision) {
 export function revisionBlockers(analysis: Analysis, revision: Revision): Blocker[] {
   const messages: string[] = [];
   if (["replace", "add"].includes(revision.operation) && !revision.newValue?.trim()) messages.push("Supply the approved replacement value.");
-  if (revision.operation === "review") messages.push("Resolve this review into an actionable operation.");
+  if (revision.operation === "review" && !revision.reviewNote.trim()) messages.push("Document the actionable review instruction or nonblocking dependency in a review note.");
   if (!revision.instruction.trim()) messages.push("Supply an actionable instruction.");
   const location = revision.location;
   const verifiedBox = location.boundingBox && boxSchema.safeParse(location.boundingBox).success;
@@ -69,7 +69,8 @@ function replaceRevision(analysis: Analysis, revision: Revision): Analysis {
 }
 
 export function editRevision(analysis: Analysis, id: string, updates: RevisionEdit, approve = false): Analysis {
-  const revision = { ...findRevision(analysis, id), ...updates, status: "pending" as Revision["status"] };
+  const revision = { ...findRevision(analysis, id), ...updates,
+    reviewNote: updates.reviewNote.trim() || "Human edited instruction.", status: "pending" as Revision["status"] };
   if (approve) {
     const problems = revisionBlockers(analysis, revision);
     if (problems.length) throw new Error(problems.map(p => p.message).join(" "));
