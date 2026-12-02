@@ -1,6 +1,8 @@
 # PackManage
 
-S1 feasibility prototype only. The final frontend and S2–S9 are not implemented.
+S1 feasibility is verified on synthetic artwork. S2 provides shared contracts,
+headless workspace state, and basic review rules. S3–S9 and the final frontend
+are not implemented; the running page remains the S1 experiment.
 
 ## Run locally
 
@@ -36,6 +38,8 @@ npm run check
 npm run build
 # With the local server running:
 npm run check:s1
+# Pure S2 contract and review checks (no API key or network needed):
+npm run check:s2
 ```
 
 The browser experiment uses an existing cached Chromium on this Mac. On another
@@ -45,3 +49,17 @@ a downloaded draft PDF, screenshots, and results under ignored `artifacts/s1/`.
 It reports missing Gemini credentials as blocked, never as a successful AI test.
 
 See [the S1 results](experiments/S1-results.md) for actual verification limits.
+
+## Frontend handoff
+
+Give ChatGPT Work [docs/frontend-integration.md](docs/frontend-integration.md),
+[lib/contracts.ts](lib/contracts.ts), and [lib/frontend.ts](lib/frontend.ts).
+The headless [useWorkspace](hooks/useWorkspace.ts) controller owns input state,
+linked selection, review actions, finalization, and recovery. It receives processing,
+analysis, and export services so the visual components stay independent.
+
+S2 checks exercise approval blockers, explicit human decisions, targeted answers,
+location verification, rejected-instruction notes, authorized removals, and fresh
+analysis reset. The finalized API contract is defined, but its Gemini adapter is
+S3 work; the current `/api/analyze` still uses the S1 `email + image` request.
+No full review UI or finalized export package is claimed yet.

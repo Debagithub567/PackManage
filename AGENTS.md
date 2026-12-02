@@ -7,3 +7,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## PackManage milestone workflow
+
+- Respect the stage boundary authorized in the current user request.
+- After each independently functional milestone: run a basic check, review the
+  changes, create a focused conventional commit, and immediately push `origin main`.
+- Preserve history. Never reinitialize Git or force push.
+- Never track credentials, `.env.local`, `node_modules`, `.next`, or local artifacts.
+- Keep the hackathon implementation simple. Final visual frontend comes from
+  ChatGPT Work; use `docs/frontend-integration.md` and shared types for integration.

@@ -1,0 +1,133 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { analysisSchema, analyzeRequestSchema, analyzeResponseSchema } from "../lib/contracts";
+import type { Analysis } from "../lib/contracts";
+import type { FrontendProps, WorkspaceActions, WorkspaceServices, WorkspaceView } from "../lib/frontend";
+import { decideRevision, editRevision, finalizationBlockers, initializeReview, reviewSummary, updateQuestion, verifyLocation } from "../lib/workspace";
+
+type State = Omit<WorkspaceView, "summary" | "blockers">;
+const emptyState = (): State => ({
+  screen: "create", artwork: null, email: "", analysis: null,
+  selectedRevisionId: null, selectedPageNumber: 1, showAnnotations: true,
+  isUploading: false, isAnalyzing: false, isExporting: false,
+  finalized: false, error: null,
+});
+const message = (error: unknown) => error instanceof Error ? error.message : "The operation failed. Please retry.";
+
+export function useWorkspace(services: WorkspaceServices): FrontendProps {
+  const [state, setState] = useState<State>(emptyState);
+  // Ignore late upload/analysis results after inputs change. No version history.
+  const pendingInput = useRef(0);
+  function changeAnalysis(update: (analysis: Analysis) => Analysis) {
+    setState(current => {
+      if (!current.analysis) return { ...current, error: "Analyze artwork first." };
+      try {
+        return { ...current, analysis: update(current.analysis), finalized: false, error: null };
+      } catch (error) { return { ...current, error: message(error) }; }
+    });
+  }
+  const actions: WorkspaceActions = {
+    async uploadArtwork(file, selectedPages) {
+      const ticket = ++pendingInput.current;
+      setState(current => ({ ...current, isUploading: true, isAnalyzing: false, error: null }));
+      try {
+        const artwork = await services.processArtwork(file, selectedPages);
+        if (!artwork.pages.length) throw new Error("Select at least one artwork page.");
+        if (ticket === pendingInput.current) setState(current => ({ ...current, artwork, analysis: null, finalized: false,
+          screen: "create", selectedRevisionId: null, selectedPageNumber: artwork.pages[0].pageNumber, isUploading: false }));
+      } catch (error) {
+        if (ticket === pendingInput.current) setState(current => ({ ...current, isUploading: false, error: message(error) }));
+      }
+    },
+    setEmail(email) {
+      ++pendingInput.current;
+      setState(current => ({ ...current, email, analysis: null, finalized: false, screen: "create",
+        selectedRevisionId: null, isAnalyzing: false, isUploading: false, error: null }));
+    },
+    async analyze() {
+      const ticket = ++pendingInput.current;
+      setState(current => ({ ...current, isAnalyzing: true, error: null }));
+      try {
+        if (!state.artwork) throw new Error("Upload artwork first.");
+        const request = analyzeRequestSchema.parse({
+          email: state.email, totalPages: state.artwork.totalPages,
+          pages: state.artwork.pages.map(({ previewUrl: _preview, ...page }) => page),
+          answers: state.analysis?.clarifications.filter(q => q.status === "answered" && q.answer.trim())
+            .map(q => ({ id: q.id, questionId: q.id, question: q.question, answer: q.answer })) ?? [],
+        });
+        if (new TextEncoder().encode(JSON.stringify(request)).length > 4_000_000) throw new Error("Analysis request exceeds 4 MB. Select fewer or smaller pages.");
+        const response = analyzeResponseSchema.parse(await services.analyze(request));
+        if (!response.success) throw new Error(response.error.message);
+        const analysis = initializeReview(analysisSchema.parse(response.analysis));
+        if (ticket === pendingInput.current) setState(current => ({ ...current, analysis, screen: "review",
+          isAnalyzing: false, finalized: false, selectedRevisionId: null }));
+      } catch (error) {
+        if (ticket === pendingInput.current) setState(current => ({ ...current, isAnalyzing: false, error: message(error) }));
+      }
+    },
+    selectRevision(id) {
+      setState(current => {
+        const revision = current.analysis?.revisions.find(r => r.id === id);
+        return revision ? { ...current, selectedRevisionId: id, selectedPageNumber: revision.location.pageNumber ?? current.selectedPageNumber } : current;
+      });
+    },
+    selectPage(pageNumber) {
+      setState(current => current.artwork?.pages.some(p => p.pageNumber === pageNumber) ? { ...current, selectedPageNumber: pageNumber } : current);
+    },
+    toggleAnnotations() { setState(current => ({ ...current, showAnnotations: !current.showAnnotations })); },
+    acceptRevision(id) { changeAnalysis(analysis => decideRevision(analysis, id, "accept")); },
+    saveRevision(id, updates, approve = false) { changeAnalysis(analysis => editRevision(analysis, id, updates, approve)); },
+    rejectRevision(id, note) { changeAnalysis(analysis => decideRevision(analysis, id, "reject", note)); },
+    reopenRevision(id) { changeAnalysis(analysis => decideRevision(analysis, id, "reopen")); },
+    verifyLocation(id, pageNumber, description) {
+      changeAnalysis(analysis => {
+        if (!state.artwork?.pages.some(p => p.pageNumber === pageNumber)) throw new Error("Select a page included in the analysis.");
+        return verifyLocation(analysis, id, pageNumber, description);
+      });
+    },
+    flagLocation(id) {
+      changeAnalysis(analysis => ({ ...analysis, revisions: analysis.revisions.map(r => r.id === id ? {
+        ...r, status: "pending", location: { ...r.location, status: "unverified" },
+      } : r) }));
+    },
+    answerQuestion(id, answer) { changeAnalysis(analysis => updateQuestion(analysis, id, "answer", answer)); },
+    applyAnswer(id) { changeAnalysis(analysis => updateQuestion(analysis, id, "apply")); },
+    resolveQuestion(id) { changeAnalysis(analysis => updateQuestion(analysis, id, "resolve")); },
+    deferQuestion(id) { changeAnalysis(analysis => updateQuestion(analysis, id, "defer")); },
+    resolveConflict(id, note) {
+      changeAnalysis(analysis => {
+        const conflict = analysis.conflicts.find(c => c.id === id);
+        if (!conflict || !note.trim()) throw new Error("Record a conflict resolution.");
+        return { ...analysis,
+          conflicts: analysis.conflicts.map(c => c.id === id ? { ...c, resolutionNote: note.trim() } : c),
+          revisions: analysis.revisions.map(r => conflict.revisionIds.includes(r.id) ? { ...r, status: "pending" } : r),
+        };
+      });
+    },
+    reviewProtection(id, status) {
+      changeAnalysis(analysis => ({ ...analysis, protectedElements: analysis.protectedElements.map(p => p.id === id ? { ...p, status } : p) }));
+    },
+    finalize() {
+      setState(current => {
+        const problems = current.analysis ? finalizationBlockers(current.analysis) : [{ message: "Analyze artwork first." }];
+        if (current.isAnalyzing || current.isUploading) return { ...current, error: "Wait for processing to finish." };
+        return problems.length ? { ...current, finalized: false, error: problems.map(p => p.message).join(" ") }
+          : { ...current, finalized: true, screen: "package", error: null };
+      });
+    },
+    openPackage() { setState(current => current.analysis ? { ...current, screen: "package" } : current); },
+    backToReview() { setState(current => current.analysis ? { ...current, screen: "review" } : current); },
+    async exportPackage(mode) {
+      setState(current => ({ ...current, isExporting: true, error: null }));
+      try {
+        if (!state.artwork || !state.analysis) throw new Error("Analyze artwork before exporting.");
+        if (mode === "approved" && (!state.finalized || finalizationBlockers(state.analysis).length)) throw new Error("Resolve blockers and explicitly finalize before approved export.");
+        await services.exportPackage({ artwork: state.artwork, analysis: state.analysis, mode });
+        setState(current => ({ ...current, isExporting: false }));
+      } catch (error) { setState(current => ({ ...current, isExporting: false, error: message(error) })); }
+    },
+    reset() { ++pendingInput.current; setState(emptyState()); },
+  };
+  return { view: { ...state, blockers: state.analysis ? finalizationBlockers(state.analysis) : [], summary: state.analysis ? reviewSummary(state.analysis) : null }, actions };
+}
