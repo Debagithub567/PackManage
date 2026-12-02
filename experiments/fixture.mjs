@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 // Synthetic INPUT only; no analysis result or target box is supplied to Gemini.
-export async function createArtworkFixture(directory) {
+export async function createArtworkFixture(directory, extraLandscapePage = false) {
   await mkdir(directory, { recursive: true });
   const pdf = new jsPDF({ unit: "pt", format: [600, 800] });
   pdf.setFillColor(248, 245, 236); pdf.rect(0, 0, 600, 800, "F");
@@ -25,6 +25,11 @@ export async function createArtworkFixture(directory) {
   pdf.text("Product barcode", 65, 400);
   for (let i = 0; i < 28; i++) pdf.rect(65 + i * 6, 420, i % 3 === 0 ? 4 : 2, 65, "F");
   pdf.setFontSize(12); pdf.text("TEST BARCODE - NOT VALID FOR SALE", 65, 510);
+  if (extraLandscapePage) {
+    pdf.addPage([800, 600], "landscape");
+    pdf.setFontSize(24); pdf.text("Landscape technical-check page 3", 65, 90);
+    pdf.text("Net weight 480 g", 65, 170);
+  }
   const file = path.join(directory, "synthetic-artwork.pdf");
   await writeFile(file, Buffer.from(pdf.output("arraybuffer")));
   return file;

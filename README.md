@@ -1,8 +1,9 @@
 # PackManage
 
-S1–S3 provide verified Gemini analysis, shared contracts, browser artwork
-processing, headless workspace state, and basic review rules. The running page is
-a temporary engine test interface. S4–S9 and the final visual frontend remain.
+S1–S4 provide verified Gemini analysis, shared contracts, browser artwork
+processing, workspace state, and an interactive SVG annotation viewer with location
+verification. The running page is a temporary test interface. S5–S9 and the final
+visual frontend remain.
 
 ## Run locally
 
@@ -43,6 +44,8 @@ npm run check:s1
 npm run check:s2
 # S3 normalization checks and three real AI browser requests:
 npm run check:s3
+# S4 browser checks replay a saved real S3 response (no AI requests):
+npm run check:s4
 ```
 
 The browser experiment uses an existing cached Chromium on this Mac. On another
@@ -67,3 +70,7 @@ and retains supplied answer evidence. `lib/analysis-service.ts` is the real brow
 analysis service for `useWorkspace`; `lib/artwork-service.ts` adapts S1 preprocessing.
 No full review UI or finalized export package is claimed yet. See
 [S3 results](experiments/S3-results.md) for measured results and limits.
+
+S4 adds reusable viewer, overlay, revision list, and location review components.
+See [S4 results](experiments/S4-results.md) and the component interfaces/example in
+[the frontend contract](docs/frontend-integration.md#s4-reusable-annotation-components).

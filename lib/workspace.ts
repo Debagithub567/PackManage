@@ -93,8 +93,10 @@ export function decideRevision(analysis: Analysis, id: string, decision: "accept
 
 export function verifyLocation(analysis: Analysis, id: string, pageNumber: number, description?: string): Analysis {
   const revision = findRevision(analysis, id);
-  const location = { ...revision.location, pageNumber, description: description ?? revision.location.description };
-  if (!Number.isInteger(pageNumber) || pageNumber < 1 || (!location.description.trim() && !boxSchema.safeParse(location.boundingBox).success)) {
+  const location = { ...revision.location, pageNumber, description: description ?? revision.location.description,
+    boundingBox: description === undefined ? revision.location.boundingBox : null };
+  const adequate = description === undefined ? boxSchema.safeParse(location.boundingBox).success : !!description.trim();
+  if (!Number.isInteger(pageNumber) || pageNumber < 1 || !adequate) {
     throw new Error("Supply a valid page and box or adequate location description.");
   }
   return replaceRevision(analysis, { ...revision, status: "pending", location: { ...location, status: "user_verified" } });

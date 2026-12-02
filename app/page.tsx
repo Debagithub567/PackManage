@@ -4,6 +4,7 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { useState } from "react";
 import { ArtworkViewer } from "../components/artwork/ArtworkViewer";
 import { RevisionList } from "../components/artwork/RevisionList";
+import { LocationReview } from "../components/artwork/LocationReview";
 import { numberRevisions } from "../lib/artwork/annotations";
 import { analyze } from "../lib/analysis-service";
 import { prepareArtwork } from "../lib/artwork-service";
@@ -38,9 +39,12 @@ export default function FeasibilityPage() {
   const page = artwork?.pages.find(p => p.pageNumber === view.selectedPageNumber);
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
   const [filter, setFilter] = useState("all");
+  const [pageSelection, setPageSelection] = useState("1");
+  const [rejectionNote, setRejectionNote] = useState("");
   const revisions = view.analysis?.revisions ?? [];
   const markerNumbers = numberRevisions(revisions);
   const visibleRevisions = revisions.filter(r => filter === "all" || r.kind === filter);
+  const selectedRevision = revisions.find(r => r.id === view.selectedRevisionId) ?? null;
   return <main style={{ fontFamily: "sans-serif", maxWidth: 1100, margin: "2rem auto", padding: "1rem" }}>
     <h1>PackManage — AI engine test</h1>
     <p>Temporary interface. All proposals and locations require human review.</p>
@@ -50,6 +54,8 @@ export default function FeasibilityPage() {
     {artwork && page && <>
       <p data-testid="artwork-info">Page {page.pageNumber} of {artwork.totalPages}; {page.width} × {page.height}; extracted text: {page.extractedText || "No text layer"}</p>
       <p>Analysis covers selected pages: {artwork.pages.map(p => p.pageNumber).join(", ")} of {artwork.totalPages}.</p>
+      <label>Pages to analyze <input aria-label="Pages to analyze" value={pageSelection} disabled={busy} onChange={e => setPageSelection(e.target.value)} placeholder="1,3" /></label>{" "}
+      <button disabled={busy} onClick={() => void actions.uploadArtwork(artwork.originalFile, pageSelection.split(",").map(value => Number(value.trim())))}>Load selected pages</button>
       {artwork.totalPages > 1 && <>
         <label>Selected page <select aria-label="Selected page" disabled={busy} value={page.pageNumber} onChange={e => {
           const number = Number(e.target.value);
@@ -61,7 +67,7 @@ export default function FeasibilityPage() {
         {artwork.totalPages <= 4 && <button disabled={busy} onClick={() => void actions.uploadArtwork(artwork.originalFile, Array.from({ length: artwork.totalPages }, (_, i) => i + 1))}>Load all pages for analysis</button>}
       </>}
     </>}
-    <p><label>Change request<br /><textarea aria-label="Change request" rows={5} cols={90} value={view.email} disabled={busy} onChange={e => actions.setEmail(e.target.value)} /></label></p>
+    <p><label>Change request<br /><textarea aria-label="Change request" rows={5} cols={90} style={{ maxWidth: "100%", boxSizing: "border-box" }} value={view.email} disabled={busy} onChange={e => actions.setEmail(e.target.value)} /></label></p>
     <button disabled={busy || !artwork || !view.email.trim()} onClick={() => void actions.analyze()}>Analyze with Gemini</button>{" "}
     <button disabled={busy || !view.analysis} onClick={() => void actions.exportPackage("draft")}>Export test draft PDF</button>
     {busy && <p role="status">Processing…</p>}
@@ -78,6 +84,14 @@ export default function FeasibilityPage() {
         </select></label>
         <RevisionList revisions={visibleRevisions} markerNumbers={markerNumbers} selectedRevisionId={view.selectedRevisionId}
           onSelectRevision={actions.selectRevision} disabled={busy} />
+        <LocationReview revision={selectedRevision} pages={artwork.pages} onVerify={actions.verifyLocation} onFlag={actions.flagLocation} disabled={busy} />
+        {selectedRevision && <details>
+          <summary>Existing review actions (test controls)</summary>
+          <button disabled={busy} onClick={() => actions.acceptRevision(selectedRevision.id)}>Accept selected proposal</button>{" "}
+          <button disabled={busy} onClick={() => actions.reopenRevision(selectedRevision.id)}>Reopen selected proposal</button>
+          <p><label>Rejection note <input aria-label="Rejection note" value={rejectionNote} onChange={e => setRejectionNote(e.target.value)} /></label></p>
+          <button disabled={busy || !rejectionNote.trim()} onClick={() => actions.rejectRevision(selectedRevision.id, rejectionNote)}>Reject selected proposal</button>
+        </details>}
       </div>
     </div>}
     {view.analysis && <pre data-testid="proposal" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(view.analysis, null, 2)}</pre>}

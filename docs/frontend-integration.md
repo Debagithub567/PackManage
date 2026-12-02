@@ -1,6 +1,6 @@
 # PackManage frontend integration contract
 
-Final S2 handoff — simple React/TypeScript components, no final visual design prescribed.
+S2 contracts with S3 services and S4 annotation components; final visual design remains separate.
 Canonical types and runtime schemas: [`lib/contracts.ts`](../lib/contracts.ts).
 
 ## Responsibility boundary
@@ -92,7 +92,8 @@ analysis, and export. Analysis failure returns to the previous screen with input
 and review decisions intact. Buttons show real phases, not invented percentages.
 
 - Changing artwork or email clears stale analysis and finalization.
-- Selecting a revision switches to its artwork page; selecting its box selects the card.
+- Selecting a revision switches to its artwork page when that page is loaded;
+  otherwise keep the current page and show the textual location. Selecting its box selects the card.
 - Accept and edit-and-approve run core validation. Incomplete edits remain pending.
 - Reject requires an explanation; show rejected decisions separately from instructions.
 - Applying a clarification reopens its affected revisions for fresh review.
@@ -133,3 +134,94 @@ Reuse the original uploaded file for original-file download and keep it unchange
 The S1 draft export is an experiment; the complete package implementation is S6.
 Development fixtures may be used for visual work, but must never become production
 AI fallback results. No database, authentication, audit history, or final artwork editing.
+
+## S4 reusable annotation components
+
+All components are client components in `components/artwork/`. They use existing
+contract types and controlled workspace selection. No API or schema changes.
+
+| Component / exported props | Inputs | Callbacks |
+| --- | --- | --- |
+| `ArtworkViewer.tsx` / `ArtworkViewerProps` | `artwork: ArtworkDocument`, `revisions: readonly Revision[]`, `markerNumbers: MarkerNumbers`, `selectedPageNumber: number`, `selectedRevisionId: string \| null`, `showAnnotations: boolean`, optional `disabled`, `className` | `onSelectRevision(id)`, `onSelectPage(originalPageNumber)`, `onToggleAnnotations()` |
+| `AnnotationOverlay.tsx` / `AnnotationOverlayProps` | `page: ArtworkPage`, revisions, markerNumbers, selectedRevisionId, optional disabled | `onSelectRevision(id)` |
+| `RevisionList.tsx` / `RevisionListProps` | revisions, markerNumbers, selectedRevisionId, optional disabled | `onSelectRevision(id)` |
+| `LocationReview.tsx` / `LocationReviewProps` | `revision: Revision \| null`, `pages: readonly ArtworkPage[]`, optional disabled | `onVerify: WorkspaceActions["verifyLocation"]`, `onFlag: WorkspaceActions["flagLocation"]` |
+
+The viewer includes its toolbar, selected-page navigation, and overlay. Zoom is
+50–300% in 25% steps, with Fit to width, scrolling, and annotation visibility.
+Cards and SVG markers support keyboard selection and scroll into view where practical.
+
+### Controller wiring example
+
+Use the existing `useWorkspace(services)` once at the application root. The visual
+workspace can receive its resulting `FrontendProps`:
+
+```tsx
+import type { FrontendProps } from "../lib/frontend";
+import { numberRevisions } from "../lib/artwork/annotations";
+import { ArtworkViewer } from "../components/artwork/ArtworkViewer";
+import { RevisionList } from "../components/artwork/RevisionList";
+import { LocationReview } from "../components/artwork/LocationReview";
+
+export function ReviewWorkspace({ view, actions }: FrontendProps) {
+  if (!view.artwork) return null;
+  const revisions = view.analysis?.revisions ?? [];
+  // Build BEFORE applying any page, kind, status, or search filters.
+  const markerNumbers = numberRevisions(revisions);
+  const selected = revisions.find(r => r.id === view.selectedRevisionId) ?? null;
+  const disabled = view.isUploading || view.isAnalyzing || view.isExporting;
+  return <>
+    <ArtworkViewer artwork={view.artwork} revisions={revisions}
+      markerNumbers={markerNumbers} selectedPageNumber={view.selectedPageNumber}
+      selectedRevisionId={view.selectedRevisionId} showAnnotations={view.showAnnotations}
+      onSelectRevision={actions.selectRevision} onSelectPage={actions.selectPage}
+      onToggleAnnotations={actions.toggleAnnotations} disabled={disabled} />
+    <RevisionList revisions={revisions} markerNumbers={markerNumbers}
+      selectedRevisionId={view.selectedRevisionId}
+      onSelectRevision={actions.selectRevision} disabled={disabled} />
+    <LocationReview revision={selected} pages={view.artwork.pages}
+      onVerify={actions.verifyLocation} onFlag={actions.flagLocation} disabled={disabled} />
+  </>;
+}
+```
+
+`app/page.tsx` demonstrates this wiring with the real processing and analysis
+services. Its temporary review buttons only expose existing S2 actions for checks.
+Replace that page's layout during S7 without duplicating the controller.
+
+### Shared numbering and geometry
+
+`lib/artwork/annotations.ts` exports `MarkerNumbers`, `numberRevisions`,
+`pageAnnotations`, and `toRectangle`. Numbering is revision ID → 1-based position
+in the **complete canonical analysis revision array**. Preserve that array's order;
+filter copies only. Hidden/rejected/null-box revisions keep their numbers, so gaps
+are expected. Numbers last for that analysis; reanalysis creates a new proposal set.
+S6 must call the same helper on the full array before filtering export instructions.
+
+`pageAnnotations` returns valid nonrejected boxes for the original page number.
+`toRectangle` applies the normalized coordinate formula above. The SVG uses the
+page's actual width/height as its viewBox and shares the preview's exact container.
+Outlines remain legible with non-scaling strokes; markers stay 28 screen pixels
+across using the rendered SVG width. Zoom resizes that shared container.
+
+### Verification and fallback behavior
+
+- Dashed boxes are unverified; solid boxes are matched/user verified. Selection
+  adds a highlight. Rendering never verifies an AI proposal automatically.
+- Confirm box calls `verifyLocation(id, pageNumber)` only for a valid box on a
+  loaded page. Flag calls `flagLocation(id)`, reopens the revision as pending,
+  and returns its location to unverified. Both clear workspace finalization.
+- Textual verification calls `verifyLocation(id, pageNumber, description)` with
+  an explicitly chosen loaded page and nonempty description. It clears the old
+  box, records user verification, and leaves the revision pending for review.
+  The human must judge whether the description is adequate for a designer.
+- Null/invalid boxes, missing pages, and rejected proposals remain in the list.
+  Selecting an unavailable page leaves the current loaded page visible and shows
+  a warning. No location is invented or additional page silently analyzed.
+- Missing dimensions/URLs and image loading failures show a recoverable preview
+  message. Retry does not erase proposals or decisions.
+
+Limits: no box drawing/resizing, automatic overlap avoidance, or final visual
+styling. Overlapping proposals remain accessible through the revision list. State
+is session-only. The final designer PDF and marker reuse in export belong to S6;
+S4 does not replace the S1 draft exporter.
