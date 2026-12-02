@@ -24,7 +24,7 @@ export function downloadBlob(blob: Blob, filename: string) {
 export const exportDesignerPackage: WorkspaceServices["exportPackage"] = async input => {
   const [{ createDesignerPdf }, font] = await Promise.all([import("./export/designer-pdf"), loadFont()]);
   const blob = createDesignerPdf(input, font);
-  downloadBlob(blob, packageFilename(input.analysis.productName, input.mode));
+  downloadBlob(blob, packageFilename(input.analysis.productName, input.mode, input.content));
 };
 export function downloadOriginalArtwork(artwork: ArtworkDocument) {
   downloadBlob(artwork.originalFile, artwork.originalFile.name.replace(/[\\/\u0000-\u001f]/g, "_") || "Original-artwork");

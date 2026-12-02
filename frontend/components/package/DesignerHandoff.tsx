@@ -1,6 +1,6 @@
 "use client";
 import type { FrontendProps } from "../../../lib/frontend";
-import { pageCoverage, revisionRows } from "../../../lib/export/package-data";
+import { packageDependencies, pageCoverage, revisionRows } from "../../../lib/export/package-data";
 import { downloadOriginalArtwork } from "../../../lib/export-service";
 import { ArtworkCanvas } from "../shared/ArtworkCanvas";
 import { Badge, Spinner } from "../shared/UI";
@@ -10,6 +10,7 @@ export function DesignerHandoff({ view, actions }: FrontendProps) {
   if (!analysis || !artwork) return null;
   const mode = view.finalized ? "approved" : "draft";
   const rows = revisionRows(analysis, mode);
+  const dependencies = packageDependencies(analysis, mode);
   const coverage = pageCoverage(artwork);
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
   const pendingQuestions = analysis.clarifications.filter(
@@ -33,19 +34,19 @@ export function DesignerHandoff({ view, actions }: FrontendProps) {
       </div>
       <div className="handoff-grid">
         <section className="panel pad stack">
-          <h2>Annotated original artwork</h2>
+          <h2>Annotated artwork — WHERE to change</h2>
           <ArtworkCanvas view={view} packageMode={mode} actions={actions} />
-          <small>{artwork.fileName} · Original page numbers preserved</small>
+          <small>{artwork.fileName} · Original page numbers preserved. Issue numbers match the written brief. Textual-only locations have no invented marker.</small>
         </section>
         <section className="panel pad stack">
-          <h2>Revision brief</h2>
+          <h2>Written designer brief — WHAT to change</h2>
           <div className="table-wrap">
             {rows.length ? (
               <table>
                 <thead>
                   <tr>
                     {[
-                      "ID",
+                      "Issue number",
                       "Element",
                       "Current",
                       "New",
@@ -53,6 +54,7 @@ export function DesignerHandoff({ view, actions }: FrontendProps) {
                       "Reason",
                       "Instruction / status",
                       "Source",
+                      "Brand manager comments",
                     ].map((h) => (
                       <th key={h}>{h}</th>
                     ))}
@@ -74,7 +76,7 @@ export function DesignerHandoff({ view, actions }: FrontendProps) {
               <p>No actionable revisions.</p>
             )}
           </div>
-          <h3>Do not change</h3>
+          <h3>DO NOT CHANGE</h3>
           {analysis.protectedElements
             .filter((p) => p.status === "confirmed")
             .map((p) => (
@@ -89,14 +91,14 @@ export function DesignerHandoff({ view, actions }: FrontendProps) {
             (p) => p.status === "confirmed",
           ) && <p className="small">No confirmed protections.</p>}
           <h3>Future dependencies</h3>
-          {analysis.dependencies.map((d) => (
+          {dependencies.map((d) => (
             <p className="small" key={d.id}>
               {d.description}
               <br />
               {d.nextAction}
             </p>
           ))}
-          {!analysis.dependencies.length && (
+          {!dependencies.length && (
             <p className="small">None recorded.</p>
           )}
           {(view.blockers.length > 0 || pendingQuestions.length > 0) && (
@@ -135,26 +137,17 @@ export function DesignerHandoff({ view, actions }: FrontendProps) {
           Return to review
         </button>
         <div className="row">
-          <button
-            disabled={busy}
-            onClick={() => downloadOriginalArtwork(artwork)}
-          >
-            Download original artwork
+          <button className="primary" disabled={busy || !view.finalized || view.blockers.length > 0} onClick={() => void actions.exportPackage("approved")}>
+            Download complete revision package PDF
           </button>
-          <button
-            className={view.finalized ? "" : "primary"}
-            disabled={busy}
-            onClick={() => void actions.exportPackage("draft")}
-          >
-            Download draft PDF
+          <button disabled={busy || !view.finalized || view.blockers.length > 0} onClick={() => void actions.exportPackage("approved", "artwork")}>
+            Download annotated artwork PDF
           </button>
-          <button
-            className={view.finalized ? "primary" : ""}
-            disabled={busy || !view.finalized || view.blockers.length > 0}
-            onClick={() => void actions.exportPackage("approved")}
-          >
-            Download approved PDF
+          <button disabled={busy || !view.finalized || view.blockers.length > 0} onClick={() => void actions.exportPackage("approved", "brief")}>
+            Download written designer brief PDF
           </button>
+          <button className="quiet" disabled={busy} onClick={() => downloadOriginalArtwork(artwork)}>Download original artwork</button>
+          <button className="quiet" disabled={busy} onClick={() => void actions.exportPackage("draft")}>Download draft PDF</button>
         </div>
       </div>
       {view.isExporting && (

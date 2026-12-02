@@ -27,7 +27,7 @@ export function RevisionCard({
   useEffect(() => setComment(r.reviewNote), [r.reviewNote]);
   const [dialog, setDialog] = useState<"edit" | "reject" | null>(null);
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
-  const problems = view.analysis ? revisionBlockers(view.analysis, r) : [];
+  const problems = view.analysis ? revisionBlockers(view.analysis, { ...r, reviewNote: comment.trim() }) : [];
   const canConfirmBox = !!view.artwork?.pages.some(p => p.pageNumber === r.location.pageNumber)
     && boxSchema.safeParse(r.location.boundingBox).success;
   const approvalProblems = canConfirmBox ? problems.filter(p => !p.message.startsWith("Verify the artwork")) : problems;
@@ -155,8 +155,11 @@ export function RevisionCard({
             {r.status === "pending" ? (
               <button
                 className="primary"
-                disabled={busy || approvalProblems.length > 0 || comment.trim() !== r.reviewNote}
-                onClick={() => actions.acceptRevision(r.id, canConfirmBox)}
+                disabled={busy || approvalProblems.length > 0}
+                onClick={() => {
+                  if (comment.trim() !== r.reviewNote) actions.commentRevision(r.id, comment);
+                  actions.acceptRevision(r.id, canConfirmBox);
+                }}
               >
                 Approve
               </button>

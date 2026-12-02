@@ -17,7 +17,7 @@ export function PackageSummary({ artwork, analysis, finalized }: PackageSummaryP
 }
 export interface RevisionBriefPreviewProps { analysis: Analysis; mode: "draft" | "approved" }
 export function RevisionBriefPreview({ analysis, mode }: RevisionBriefPreviewProps) {
-  const head = ["Revision ID", "Element", "Current value", "New value", "Location", "Reason", "Operation / instruction / status", "Source"];
+  const head = ["Revision ID", "Element", "Current value", "New value", "Location", "Reason", "Operation / instruction / status", "Source", "Brand manager comments"];
   return <details><summary>Revision brief preview ({mode})</summary><div style={{ overflowX: "auto" }}>
     <table style={{ borderCollapse: "collapse", width: "100%" }}><thead><tr>{head.map(label => <th key={label} style={{ textAlign: "left", padding: 8 }}>{label}</th>)}</tr></thead>
       <tbody>{revisionRows(analysis, mode).map(row => <tr key={row[0]}>{row.map((cell, i) => <td key={i} style={{ verticalAlign: "top", whiteSpace: "pre-wrap", padding: 8, border: "1px solid #9ca3af", minWidth: 110 }}>{cell}</td>)}</tr>)}</tbody>

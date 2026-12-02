@@ -3,9 +3,14 @@ import { numberRevisions } from "../artwork/annotations.ts";
 import { isApproved } from "../workspace.ts";
 
 export type ExportMode = "draft" | "approved";
-export interface PackageInput { artwork: ArtworkDocument; analysis: Analysis; mode: ExportMode }
+export type ExportContent = "complete" | "artwork" | "brief";
+export interface PackageInput { artwork: ArtworkDocument; analysis: Analysis; mode: ExportMode; content?: ExportContent }
 export function packageRevisions(analysis: Analysis, mode: ExportMode) {
   return analysis.revisions.filter(r => r.status !== "rejected" && (mode === "draft" || isApproved(r)));
+}
+export function packageDependencies(analysis: Analysis, mode: ExportMode) {
+  const included = new Set(packageRevisions(analysis, mode).map(r => r.id));
+  return analysis.dependencies.filter(d => mode === "draft" || !d.revisionIds.length || d.revisionIds.some(id => included.has(id)));
 }
 export function pageCoverage(artwork: ArtworkDocument) {
   const selected = artwork.pages.map(p => p.pageNumber);
@@ -26,11 +31,11 @@ export function revisionRows(analysis: Analysis, mode: ExportMode) {
   return packageRevisions(analysis, mode).map(r => [
     `${String(numbers[r.id]).padStart(2, "0")}\n${r.id}`, `${r.element}\n${r.kind}`, r.currentValue ?? "Unknown",
     replacementText(r), locationText(r.location), r.reason,
-    `${r.operation.toUpperCase()} · ${isApproved(r) ? "APPROVED" : "UNAPPROVED PROPOSAL"} (${r.status})\n${r.instruction}\n${r.reviewNote ? `Human note: ${r.reviewNote}` : ""}`,
-    sourceText(r.sources),
+    `${r.operation.toUpperCase()} · ${isApproved(r) ? "APPROVED" : "UNAPPROVED PROPOSAL"} (${r.status})\n${r.instruction}`,
+    sourceText(r.sources), r.reviewNote || "—",
   ]);
 }
-export function packageFilename(productName: string | null, mode: ExportMode) {
+export function packageFilename(productName: string | null, mode: ExportMode, content: ExportContent = "complete") {
   const product = (productName || "Artwork").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "Artwork";
-  return `PackManage-${product}-${mode === "draft" ? "Draft" : "Approved"}.pdf`;
+  return `PackManage-${product}-${mode === "draft" ? "Draft" : "Approved"}${content === "complete" ? "" : content === "artwork" ? "-Annotated-Artwork" : "-Designer-Brief"}.pdf`;
 }

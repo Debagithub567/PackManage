@@ -51,7 +51,7 @@ try {
   assert(nutrition.length > 0);
   assert(nutrition.every(r => r.newValue === null));
   await page.getByRole("region", { name: "Revision inspector", exact: true }).waitFor();
-  assert(await page.getByRole("button", { name: "Approve & generate brief", exact: true }).isDisabled());
+  assert(await page.getByRole("button", { name: "Generate designer brief", exact: true }).isDisabled());
   await page.locator(`#review-${claim.id} .revision-head`).click();
   await page.getByText(claim.location.description, { exact: false }).first().waitFor();
   await page.screenshot({ path: path.join(output, "missing-claim.png"), fullPage: true });

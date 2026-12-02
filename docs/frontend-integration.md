@@ -488,3 +488,28 @@ links lead with human-readable descriptions and keep stable IDs secondarily.
 Provider-only artwork-match fields are normalized away before the canonical
 analysis reaches the controller. See `experiments/acceptance-fixes-results.md`
 for the weight/missing-claim regressions and live verification.
+
+## Current final UX and designer output contract
+
+The review now uses numbered issue cards with comments, inline questions/conflicts,
+Approve/Remove and secondary instruction editing. `commentRevision(id, comment)`
+uses canonical `reviewNote` and returns the issue to pending.
+`acceptRevision(id, true)` explicitly confirms a usable displayed box on a selected
+page and approves atomically; it cannot confirm missing/flagged boxes. Flag clears
+an unreliable box. Textual verification rejects placeholder locations.
+`reviewProtection(id, status, updates?)` supports explicit preservation edits;
+`confirmProtections()` explicitly confirms remaining pending elements only.
+Generate designer brief calls existing finalization and transitions to handoff;
+all genuine blockers plus the requirement for at least one approved issue apply.
+
+`actions.exportPackage(mode, content?)` and the existing service accept optional
+`content: "complete" | "artwork" | "brief"`, defaulting to complete. All approved
+variants retain explicit finalization and fresh blocker checks. S6 uses the same
+revision rows/number map in every output. `revisionRows` now includes a ninth,
+dedicated Brand manager comments field. `packageDependencies` filters dependencies
+linked only to removed issues from approved outputs. Selected pages, original
+bytes, canonical instructions/sources and confirmed protection changes are retained.
+
+Handoff presents both deliverables and provides Download complete revision package
+PDF (primary), Download annotated artwork PDF, and Download written designer brief
+PDF. See `experiments/final-ux-deliverables-results.md` for measured verification.

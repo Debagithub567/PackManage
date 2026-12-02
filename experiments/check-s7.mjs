@@ -105,8 +105,8 @@ try {
   record("Bidirectional annotation/card selection, cross-page selection, overlay alignment, zoom and location confirmation/flagging passed");
   assert(await page.getByRole("button", { name: "Generate designer brief", exact: true }).isDisabled());
   await page.getByRole("button", { name: "Preview draft", exact: true }).click();
-  await page.getByRole("heading", { name: "Revision brief", exact: true }).waitFor();
-  assert(await page.getByRole("button", { name: "Download approved PDF", exact: true }).isDisabled());
+  await page.getByRole("heading", { name: "Written designer brief — WHAT to change", exact: true }).waitFor();
+  assert(await page.getByRole("button", { name: "Download complete revision package PDF", exact: true }).isDisabled());
   async function download(button, name) {
     const waiting = page.waitForEvent("download");
     await page.getByRole("button", { name: button, exact: true }).click();
@@ -174,6 +174,8 @@ try {
     await card(r.id).getByLabel("Brand manager comment", { exact: true }).fill("Manager: preserve clear space around this change.");
     await card(r.id).getByRole("button", { name: "Add comment", exact: true }).click();
     assert.match(await card(r.id).textContent(), /Saved manager comment/);
+    assert.equal(await card(r.id).locator(".revision-head .badge").textContent(), "Pending", "Adding a comment must not approve the issue");
+    if (r.id === actual.analysis.revisions[0].id) await card(r.id).getByLabel("Brand manager comment", { exact: true }).fill("Manager: preserve clear space around this change. Confirmed.");
     if (await card(r.id).getByRole("button", { name: "Approve", exact: true }).isEnabled()) {
       await card(r.id).getByRole("button", { name: "Approve", exact: true }).click();
       await card(r.id).getByRole("button", { name: "Reopen", exact: true }).click();
@@ -188,11 +190,25 @@ try {
   }
   assert(await page.getByRole("button", { name: "Generate designer brief", exact: true }).isEnabled());
   record(`Review passed: ${actual.analysis.clarifications.length} clarifications, ${actual.analysis.conflicts.length} conflicts, ${actual.analysis.protectedElements.length} protections; edit/accept/reopen/reject and summary/finalization rules`);
+  await page.getByRole("button", { name: "Hide marks", exact: true }).click();
   await page.getByRole("button", { name: "Generate designer brief", exact: true }).click();
-  const approved = await download("Download approved PDF", live ? "live-approved.pdf" : "replay-approved.pdf");
+  assert(await page.getByLabel("Artwork annotations", { exact: true }).isVisible(), "Generation restores the annotated handoff view");
+  const approved = await download("Download complete revision package PDF", live ? "live-approved.pdf" : "replay-approved.pdf");
   const approvedText = await pdfText(approved);
   assert.match(approvedText, /APPROVED/);
   assert(approvedText.includes(actual.analysis.revisions[0].id));
+  assert(approvedText.includes("Manager: preserve clear space around this change."));
+  if (actual.analysis.protectedElements.length) assert(approvedText.includes("Manager confirms branding and clear space must stay unchanged."));
+  const artworkPdf = await download("Download annotated artwork PDF", "approved-artwork.pdf");
+  const artworkText = await pdfText(artworkPdf);
+  assert.match(artworkText, /Original artwork/);
+  assert(!artworkText.includes("Structured Revision Brief"));
+  const briefPdf = await download("Download written designer brief PDF", "approved-brief.pdf");
+  const briefText = await pdfText(briefPdf);
+  assert.match(briefText, /Structured Revision Brief/);
+  assert(briefText.includes("Manager: preserve clear space around this change."));
+  assert(!briefText.includes("Original artwork — page"));
+  record("All three real PDF downloads passed; approved instructions, manager comments and modified protections reach the written outputs");
   await page.screenshot({ path: path.join(output, "handoff.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -201,7 +217,7 @@ try {
   await select(actual.analysis.revisions[0].id);
   await card(actual.analysis.revisions[0].id).getByRole("button", { name: "Reopen", exact: true }).click();
   await page.getByRole("button", { name: "Preview draft", exact: true }).click();
-  assert(await page.getByRole("button", { name: "Download approved PDF", exact: true }).isDisabled());
+  assert(await page.getByRole("button", { name: "Download complete revision package PDF", exact: true }).isDisabled());
   record("Approved PDF parsed, mobile handoff fits viewport, material review changes invalidate finalization");
   // Explicit provider error only in this test; successful real results must remain intact.
   await page.getByRole("button", { name: "Return to review", exact: true }).click();

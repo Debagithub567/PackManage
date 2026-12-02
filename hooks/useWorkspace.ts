@@ -138,12 +138,12 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
         const problems = current.analysis ? finalizationBlockers(current.analysis) : [{ message: "Analyze artwork first." }];
         if (current.isAnalyzing || current.isUploading) return { ...current, error: "Wait for processing to finish." };
         return problems.length ? { ...current, finalized: false, error: problems.map(p => p.message).join(" ") }
-          : { ...current, finalized: true, screen: "package", error: null };
+          : { ...current, finalized: true, screen: "package", showAnnotations: true, error: null };
       });
     },
     openPackage() { setState(current => current.analysis ? { ...current, screen: "package" } : current); },
     backToReview() { setState(current => current.analysis ? { ...current, screen: "review" } : current); },
-    async exportPackage(mode) {
+    async exportPackage(mode, content = "complete") {
       if (exportInFlight.current) return;
       if (state.isAnalyzing || state.isUploading) { setState(current => ({ ...current, error: "Wait for processing to finish before exporting." })); return; }
       exportInFlight.current = true;
@@ -151,7 +151,7 @@ export function useWorkspace(services: WorkspaceServices): FrontendProps {
       try {
         if (!state.artwork || !state.analysis) throw new Error("Analyze artwork before exporting.");
         if (mode === "approved" && (!state.finalized || finalizationBlockers(state.analysis).length)) throw new Error("Resolve blockers and explicitly finalize before approved export.");
-        await services.exportPackage({ artwork: state.artwork, analysis: state.analysis, mode });
+        await services.exportPackage({ artwork: state.artwork, analysis: state.analysis, mode, content });
         setState(current => ({ ...current, isExporting: false }));
       } catch (error) { setState(current => ({ ...current, isExporting: false, error: message(error) })); }
       finally { exportInFlight.current = false; }

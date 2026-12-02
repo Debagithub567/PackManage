@@ -15,7 +15,8 @@
     "check:s5": "node experiments/check-s7.mjs",
     "check:s6": "node experiments/check-s7.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-export.mjs",
     "check:s7": "node experiments/check-s7.mjs",
-    "check:core": "npm run check:s2 && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-analysis.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-export.mjs"
+    "check:core": "npm run check:s2 && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-analysis.mjs && node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-export.mjs",
+    "check:deliverables": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON experiments/check-deliverables.mjs"
   },
   "dependencies": {
     "@google/genai": "3.6.1",

@@ -1,3 +1,4 @@
+import type { ExportContent } from "./export/package-data";
 import type { Analysis, AnalyzeRequest, AnalyzeResponse, ArtworkDocument, Blocker, RevisionEdit, ReviewSummary, Screen } from "./contracts";
 
 export interface WorkspaceView {
@@ -41,13 +42,13 @@ export interface WorkspaceActions {
   finalize(): void;
   openPackage(): void;
   backToReview(): void;
-  exportPackage(mode: "draft" | "approved"): Promise<void>;
+  exportPackage(mode: "draft" | "approved", content?: ExportContent): Promise<void>;
   reset(): void;
 }
 
 export interface WorkspaceServices {
   processArtwork(file: File, selectedPages?: number[]): Promise<ArtworkDocument>;
   analyze(request: AnalyzeRequest): Promise<AnalyzeResponse>;
-  exportPackage(input: { artwork: ArtworkDocument; analysis: Analysis; mode: "draft" | "approved" }): Promise<void>;
+  exportPackage(input: { artwork: ArtworkDocument; analysis: Analysis; mode: "draft" | "approved"; content?: ExportContent }): Promise<void>;
 }
 export interface FrontendProps { view: WorkspaceView; actions: WorkspaceActions }

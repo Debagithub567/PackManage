@@ -79,3 +79,12 @@ preserves the uploaded bytes. The existing Noto Sans PDF font supports common
 Latin/Greek/Cyrillic text; unsupported glyphs produce an actionable export error.
 Earlier engineering results remain in `experiments/S1-results.md` through
 `experiments/S6-results.md` (S2 has pure automated checks).
+
+## Final review and deliverables
+
+The current review uses inline questions/conflicts, manager comments, Approve and
+Remove, explicit protection confirmation, and Generate designer brief. Handoff
+shows both synchronized outputs and offers complete-package, annotated-artwork,
+and written-brief PDF downloads using S6. Saved manager comments have a dedicated
+brief field. Run `npm run check:deliverables` for focused PDF verification.
+See [final UX and deliverable results](experiments/final-ux-deliverables-results.md).
