@@ -102,8 +102,8 @@ try {
   if (backPage) { await select(backPage.id); assert.equal(await page.getByLabel("Artwork page", { exact: true }).inputValue(), "2"); }
   await page.screenshot({ path: path.join(output, live ? "review-live.png" : "review-replay.png"), fullPage: true });
   record("Bidirectional annotation/card selection, cross-page selection, overlay alignment, zoom and location confirmation/flagging passed");
-  assert(await page.getByRole("button", { name: "Finalize revision package", exact: true }).isDisabled());
-  await page.getByRole("button", { name: "Prepare draft package", exact: true }).click();
+  assert(await page.getByRole("button", { name: "Approve & generate brief", exact: true }).isDisabled());
+  await page.getByRole("button", { name: "Preview draft", exact: true }).click();
   await page.getByRole("heading", { name: "Revision brief", exact: true }).waitFor();
   assert(await page.getByRole("button", { name: "Download approved PDF", exact: true }).isDisabled());
   async function download(button, name) {
@@ -124,14 +124,17 @@ try {
   await page.getByRole("tab", { name: /^Questions/ }).click();
   for (const q of actual.analysis.clarifications) {
     const panel = card(q.id);
+    await panel.getByLabel("Answer", { exact: true }).fill("yup i know");
+    await panel.getByRole("button", { name: "Submit answer", exact: true }).click();
+    await panel.getByRole("alert").filter({ hasText: "specific replacement" }).waitFor();
+    assert(await panel.getByRole("button", { name: "Confirm answer & resolve", exact: true }).count() === 0);
     await panel.getByLabel("Answer", { exact: true }).fill("Approved final copy and value: 600 g; nutrition remains pending a separate approved update.");
-    await panel.getByRole("button", { name: "Record answer", exact: true }).click();
-    await panel.getByRole("button", { name: "Defer", exact: true }).click();
-    assert.match(await panel.textContent(), /deferred/);
+    await panel.getByRole("button", { name: "Submit answer", exact: true }).click();
+    await panel.getByRole("button", { name: "Answer later", exact: true }).click();
+    assert.match(await panel.textContent(), /Answer later selected/);
     await panel.getByLabel("Answer", { exact: true }).fill("Approved final copy and value: 600 g.");
-    await panel.getByRole("button", { name: "Record answer", exact: true }).click();
-    if (q.targets.length) await panel.getByRole("button", { name: "Apply answer", exact: true }).click();
-    await panel.getByRole("button", { name: "Resolve question", exact: true }).click();
+    await panel.getByRole("button", { name: "Submit answer", exact: true }).click();
+    await panel.getByRole("button", { name: "Confirm answer & resolve", exact: true }).click();
     assert.match(await panel.textContent(), /Resolved/);
   }
   await page.getByRole("tab", { name: /^Conflicts/ }).click();
@@ -171,9 +174,9 @@ try {
     await dialog.getByRole("button", { name: "Save and approve", exact: true }).click();
     assert.equal(await card(r.id).locator(".revision-head .badge").textContent(), "Approved");
   }
-  assert(await page.getByRole("button", { name: "Finalize revision package", exact: true }).isEnabled());
+  assert(await page.getByRole("button", { name: "Approve & generate brief", exact: true }).isEnabled());
   record(`Review passed: ${actual.analysis.clarifications.length} clarifications, ${actual.analysis.conflicts.length} conflicts, ${actual.analysis.protectedElements.length} protections; edit/accept/reopen/reject and summary/finalization rules`);
-  await page.getByRole("button", { name: "Finalize revision package", exact: true }).click();
+  await page.getByRole("button", { name: "Approve & generate brief", exact: true }).click();
   const approved = await download("Download approved PDF", live ? "live-approved.pdf" : "replay-approved.pdf");
   const approvedText = await pdfText(approved);
   assert.match(approvedText, /APPROVED/);
@@ -185,7 +188,7 @@ try {
   await page.getByRole("button", { name: "Return to review", exact: true }).click();
   await select(actual.analysis.revisions[0].id);
   await card(actual.analysis.revisions[0].id).getByRole("button", { name: "Reopen", exact: true }).click();
-  await page.getByRole("button", { name: "Prepare draft package", exact: true }).click();
+  await page.getByRole("button", { name: "Preview draft", exact: true }).click();
   assert(await page.getByRole("button", { name: "Download approved PDF", exact: true }).isDisabled());
   record("Approved PDF parsed, mobile handoff fits viewport, material review changes invalidate finalization");
   // Explicit provider error only in this test; successful real results must remain intact.

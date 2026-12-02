@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { Clarification, Conflict } from "../../../lib/contracts";
 import type { FrontendProps } from "../../../lib/frontend";
+import { questionAnswerError } from "../../../lib/workspace";
 import { Badge } from "../shared/UI";
 
 export function QuestionCard({
@@ -12,7 +13,17 @@ export function QuestionCard({
 }: FrontendProps & { question: Clarification; onSelect(id: string): void }) {
   const [answer, setAnswer] = useState(q.answer);
   const busy = view.isUploading || view.isAnalyzing || view.isExporting;
-  const recorded = q.answer.trim() && answer.trim() === q.answer;
+  const [error, setError] = useState("");
+  const recorded = q.status === "answered" && !!q.answer.trim() && answer.trim() === q.answer;
+  const affected = view.analysis?.revisions.filter(r => q.revisionIds.includes(r.id) || q.targets.some(t => t.revisionId === r.id)) ?? [];
+  const applied = q.targets.every(target => affected.find(r => r.id === target.revisionId)?.[target.field] === q.answer);
+  function submit() {
+    const problem = questionAnswerError(q, answer);
+    if (problem) { setError(problem); return; }
+    setError("");
+    actions.answerQuestion(q.id, answer);
+    if (q.targets.length) actions.applyAnswer(q.id);
+  }
   return (
     <article id={`review-${q.id}`} className="item aux">
       <div className="row between">
@@ -36,7 +47,7 @@ export function QuestionCard({
             key={id}
             onClick={() => onSelect(id)}
           >
-            Related revision {id}
+            {view.analysis?.revisions.find(r => r.id === id)?.element || "Related revision"} <small>({id})</small>
           </button>
         ))}
       </div>
@@ -50,42 +61,32 @@ export function QuestionCard({
           onChange={(e) => setAnswer(e.target.value)}
         />
       </label>
-      <small>
-        Recorded answer · {q.answer || "Unanswered"} · {q.status}
-      </small>
+      {error && <p className="error small" role="alert">{error}</p>}
       <div className="row">
-        <button
-          disabled={busy || !answer.trim() || answer.trim() === q.answer}
-          onClick={() => actions.answerQuestion(q.id, answer)}
-        >
-          Record answer
+        <button className="primary" disabled={busy || !answer.trim() || (recorded && applied)} onClick={submit}>
+          Submit answer
         </button>
-        <button
-          className="primary"
-          disabled={busy || !recorded || !q.targets.length}
-          onClick={() => actions.applyAnswer(q.id)}
-        >
-          Apply answer
-        </button>
-        <button
-          disabled={busy || !recorded || q.resolution === "resolved"}
-          onClick={() => actions.resolveQuestion(q.id)}
-        >
-          Resolve question
-        </button>
-        <button
-          className="quiet"
-          disabled={busy}
-          onClick={() => actions.deferQuestion(q.id)}
-        >
-          Defer
+        <button className="quiet" disabled={busy} onClick={() => { setError(""); actions.deferQuestion(q.id); }}>
+          Answer later
         </button>
       </div>
-      <small>
-        {q.targets.length
-          ? "Record the answer, apply it, inspect the affected instruction, then resolve. Approve affected revisions separately."
-          : "Review the answer manually or reanalyze with the recorded answer."}
-      </small>
+      {q.status === "deferred" && <small>Answer later selected. This question remains unresolved.</small>}
+      {recorded && <>
+        <strong className="small">Review the affected instruction before confirming</strong>
+        {affected.map(r => <div className="notice" key={r.id}>
+          <strong>{r.element}</strong>
+          <p className="small">Proposed value: {r.newValue ?? "Not supplied"}</p>
+          <p className="small">{r.instruction || "Instruction required"}</p>
+          <button className="quiet" disabled={busy} onClick={() => onSelect(r.id)}>Review instruction</button>
+        </div>)}
+        {!q.targets.length && <small>This answer needs manual review of the related instructions or reanalysis; no instruction was automatically changed.</small>}
+        {!applied && <small>The instruction has changed since submission. Submit the answer again or edit the instruction before confirming.</small>}
+        <button disabled={busy || !applied || q.resolution === "resolved"} onClick={() => actions.resolveQuestion(q.id)}>
+          {q.resolution === "resolved" ? "Answer confirmed" : "Confirm answer & resolve"}
+        </button>
+        <small>Confirmation resolves this question. Affected revisions still need separate review and approval.</small>
+      </>}
+
     </article>
   );
 }

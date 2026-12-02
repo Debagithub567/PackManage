@@ -31,6 +31,14 @@ analysis = copy(initial);
 analysis.clarifications.push({ id: "Q1", question: "Approved weight?", reason: "Unknown", revisionIds: ["R1"],
   targets: [{ revisionId: "R1", field: "newValue" }], blocking: true, answer: "", status: "unanswered", resolution: "open" });
 analysis.revisions[0].clarificationIds = ["Q1"];
+for (const acknowledgement of ["yup i know", "OK", "yes", "noted"]) {
+  assert.throws(() => updateQuestion(analysis, "Q1", "answer", acknowledgement), /specific replacement/);
+}
+const staleAnswer = copy(analysis);
+staleAnswer.clarifications[0] = { ...staleAnswer.clarifications[0], answer: "yup i know", status: "answered", resolution: "resolved" };
+assert.throws(() => updateQuestion(staleAnswer, "Q1", "apply"), /specific replacement/);
+assert.throws(() => updateQuestion(staleAnswer, "Q1", "resolve"), /specific replacement/);
+assert(finalizationBlockers(staleAnswer).some(b => b.entityId === "Q1"));
 analysis.revisions.push({ ...copy(revision), id: "R2", element: "Unrelated claim", newValue: "Unchanged" });
 analysis = updateQuestion(analysis, "Q1", "answer", "700 g");
 assert.equal(analysis.clarifications[0].resolution, "open", "Recording an answer does not resolve it");

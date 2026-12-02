@@ -257,7 +257,17 @@ export function ReviewWorkspace({
                       disabled={busy}
                       onClick={() => focusBlocker(b.entityId)}
                     >
-                      {b.entityId} · {b.message}
+                      <strong>{analysis.revisions.find(r => r.id === b.entityId)?.element
+                        || analysis.clarifications.find(q => q.id === b.entityId)?.question
+                        || analysis.conflicts.find(c => c.id === b.entityId)?.description
+                        || analysis.protectedElements.find(p => p.id === b.entityId)?.element
+                        || "Review required"}</strong>
+                      {" — "}{analysis.protectedElements.some(p => p.id === b.entityId)
+                        ? "Confirm protection or exclude this element."
+                        : analysis.revisions.some(r => r.id === b.entityId) && b.message === "Review this proposed revision."
+                          ? "Open the revision, verify its location and accept, edit or reject it."
+                          : b.message}
+                      {" "}<small>({b.entityId})</small>
                     </button>
                   </li>
                 ))}
@@ -266,14 +276,14 @@ export function ReviewWorkspace({
           </div>
           <div className="row">
             <button disabled={busy} onClick={actions.openPackage}>
-              Prepare draft package
+              Preview draft
             </button>
             <button
               className="primary"
               disabled={busy || view.blockers.length > 0}
               onClick={actions.finalize}
             >
-              Finalize revision package
+              Approve &amp; generate brief
             </button>
           </div>
         </div>

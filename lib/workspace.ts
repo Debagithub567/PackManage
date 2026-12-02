@@ -1,5 +1,15 @@
 import { boxSchema } from "./contracts.ts";
-import type { Analysis, AnalyzeRequest, Blocker, Revision, RevisionEdit, ReviewSummary } from "./contracts.ts";
+import type { Analysis, AnalyzeRequest, Blocker, Clarification, Revision, RevisionEdit, ReviewSummary } from "./contracts.ts";
+
+export function questionAnswerError(question: Clarification, answer: string): string | null {
+  if (!answer.trim()) return "Supply a clarification answer.";
+  const specific = question.targets.length > 0 || /\b(what|which|where|replacement|exact|provide|supply)\b/i.test(question.question);
+  const words = answer.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim().replace(/\s+/g, " ");
+  if (specific && /^(?:(?:yes|yeah|yep|yup|ok|okay|sure|right)(?: i know| got it)?|i know|got it|noted|understood|do it|tbd|whatever)$/.test(words)) {
+    return "Provide the specific replacement value, copy or details requested; an acknowledgement does not answer this question.";
+  }
+  return null;
+}
 
 export function emailLines(email: string) {
   return email.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
@@ -23,7 +33,7 @@ export function revisionBlockers(analysis: Analysis, revision: Revision): Blocke
   }
   const linked = analysis.clarifications.filter(q => q.revisionIds.includes(revision.id) || revision.clarificationIds.includes(q.id));
   if (revision.clarificationIds.some(id => !analysis.clarifications.some(q => q.id === id))) messages.push("A linked clarification is missing.");
-  if (linked.some(q => q.blocking && (q.resolution !== "resolved" || q.status !== "answered" || !q.answer.trim()))) messages.push("Resolve the blocking clarification.");
+  if (linked.some(q => q.blocking && (q.resolution !== "resolved" || q.status !== "answered" || questionAnswerError(q, q.answer)))) messages.push("Resolve the blocking clarification.");
   if (analysis.conflicts.some(c => c.blocking && c.revisionIds.includes(revision.id) && !c.resolutionNote.trim())) messages.push("Resolve the blocking conflict.");
   return messages.map(message => ({ entityId: revision.id, message }));
 }
@@ -36,7 +46,7 @@ export function finalizationBlockers(analysis: Analysis): Blocker[] {
     if (isApproved(revision)) blockers.push(...revisionBlockers(analysis, revision));
   }
   for (const q of analysis.clarifications) {
-    if (q.blocking && (q.status !== "answered" || q.resolution !== "resolved" || !q.answer.trim())) blockers.push({ entityId: q.id, message: "Resolve this blocking question; defer does not resolve it." });
+    if (q.blocking && (q.status !== "answered" || q.resolution !== "resolved" || questionAnswerError(q, q.answer))) blockers.push({ entityId: q.id, message: "Submit the requested details, review the affected instruction and confirm the answer. Answer later keeps this blocked." });
   }
   for (const c of analysis.conflicts) {
     if (c.blocking && !c.resolutionNote.trim()) blockers.push({ entityId: c.id, message: "Record a conflict resolution." });
@@ -107,7 +117,8 @@ export function updateQuestion(analysis: Analysis, id: string, action: "answer" 
   const question = analysis.clarifications.find(q => q.id === id);
   if (!question) throw new Error("Question not found.");
   const value = action === "answer" ? answer.trim() : question.answer.trim();
-  if (action !== "defer" && !value) throw new Error("Supply a clarification answer.");
+  const answerError = questionAnswerError(question, value);
+  if (action !== "defer" && answerError) throw new Error(answerError);
   if (action === "apply" && !question.targets.length) throw new Error("This answer needs manual review or reanalysis.");
   for (const target of question.targets) findRevision(analysis, target.revisionId);
   if (action === "resolve" && question.targets.some(target => findRevision(analysis, target.revisionId)[target.field] !== value)) {
