@@ -62,6 +62,10 @@ Using multimodal AI, it analyzes both inputs together and generates a set of act
 
 Brand managers review these recommendations individually before generating the final designer handoff package.
 
+##Architecture
+<img width="1774" height="887" alt="image" src="https://github.com/user-attachments/assets/0f600a67-7dbf-4869-80af-7cdc8961d33f" />
+
+
 ---
 
 ## Key Features
@@ -536,20 +540,6 @@ Potential future enhancements include:
 - **Live Application:** https://pack-manage-tau.vercel.app/
 - **GitHub Repository:** https://github.com/Debagithub567/PackManage
 
-## Author
-
-**Debajit Roul**
-
-B.Tech, Industrial Design  
-National Institute of Technology, Rourkela
-
-[GitHub](https://github.com/Debagithub567)
-
----
-
-<div align="center">
-
-### PackManage
 
 **Less guesswork. Better handoffs.**
 
